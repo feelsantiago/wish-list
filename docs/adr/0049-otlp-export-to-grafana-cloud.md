@@ -50,6 +50,9 @@ loaded through `require` and can be patched.
 - `apps/api/src/instrumentation.ts` becomes a third webpack entry, next to `main` and
   `migrate` (ADR-0046).
 - The Dockerfile's `CMD` becomes `node --require ./instrumentation.js main.js`.
+- `nx serve api` preloads it the same way: the serve target's `runtimeArgs` is
+  `["--require", "./apps/api/dist/instrumentation.js"]`. Local dev runs the same SDK as
+  production.
 - `migrate.js` is not instrumented.
 - `instrumentation.ts` stays tiny. It starts the SDK, exposes its shutdown, and imports
   nothing from the workspace. The exporters are flushed during Nest's shutdown
@@ -71,9 +74,12 @@ The SDK reads the standard `OTEL_*` variables itself. Nothing is hardcoded.
 | `OTEL_RESOURCE_ATTRIBUTES`    | `deployment.environment.name=staging` or `production`, `service.version=<image sha>` | Infisical → Railway          |
 
 - **These variables are not part of the app's zod `Env` (ADR-0033).** They are read
-  before Nest exists, by code we don't own. A missing endpoint doesn't fail the boot: the
-  SDK isn't started, and tracing is a no-op. That is the local-dev default, so `infisical
-  run -- nx serve api` behaves as before.
+  before Nest exists, by code we don't own.
+- **The SDK always starts. Only the exporters depend on the endpoint.** With
+  `OTEL_EXPORTER_OTLP_ENDPOINT` unset, `instrumentation.ts` registers no exporters, so
+  spans are created and context flows, but nothing is sent. Left to its defaults, the SDK
+  would export to `localhost:4318` and log connection errors. This is what `npm start`
+  does, so local dev exercises the same tracing code paths as production.
 - **The token is a Grafana Cloud access-policy token with write scopes only**
   (`traces:write`, `logs:write`, `metrics:write`). If it leaks, it can push data but
   can't read any. Staging and production use separate tokens, so one can be revoked
@@ -126,8 +132,13 @@ can't be reached.
 - Five new variables in each Infisical environment (`staging`, `prod`), synced to Railway
   like the rest (ADR-0045). `service.version` is set by the deploy job, not stored in
   Infisical.
-- Local dev exports nothing by default. Pointing `OTEL_EXPORTER_OTLP_ENDPOINT` at a local
-  `grafana/otel-lgtm` container gives the full pipeline on a laptop when needed.
+- To look at traces locally, a `compose.yml` at the repository root runs
+  `grafana/otel-lgtm`: Grafana, Tempo, Loki and an OTLP receiver in one container. Grafana
+  is mapped to host port `3001`, because the API already uses `3000`. The receiver is on
+  `4318`. `npm run start:traced` starts the container (`docker compose up -d --wait`),
+  then runs `npm start` with `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318` and
+  `OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=local`. There is no cloud `dev`
+  environment and no `dev` Grafana token. Local traces never leave the laptop.
 - The SDK adds startup time and memory. Measure both on staging before production.
 - Metrics are not in scope. `sdk-node` can export them later through the same endpoint
   and token.
