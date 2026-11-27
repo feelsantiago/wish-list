@@ -1,5 +1,8 @@
 # Logging is a global common lib over `nestjs-pino`
 
+> **Edge-only logging replaced by ADR-0052.** Libs record facts with `Trace.note`, which
+> writes a span event and a pino line. Everything else here stands.
+
 The roadmap settles on `nestjs-pino`, logging at the edge only, and a `FailureRenderer`
 for structured output (ADR-0011 left that renderer unbuilt "until the logging story is
 decided"). That leaves open where the wiring lives, how a request id is chosen, and how

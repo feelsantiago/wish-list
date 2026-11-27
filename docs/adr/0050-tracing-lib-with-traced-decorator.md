@@ -15,7 +15,8 @@ whichever span is active when they're called, from any depth, without passing an
 down. All of these live on `Trace`, a provider of the global `TracingModule`. Like Nest's
 own `Logger`, every method on it also exists as a static: providers inject `Trace`, and
 code outside DI (plain classes, boot) calls `Trace.note(...)`. The lib
-depends only on `@opentelemetry/api`, never the SDK. The API registers the SDK
+depends on `@opentelemetry/api`, never the SDK, and on `@wish-list/common-logging` for
+the log half of a note (ADR-0052). The API registers the SDK
 everywhere, local dev included (ADR-0049). The lib is a no-op only where nothing registers
 one, which means unit tests that don't ask for it.**
 
