@@ -29,7 +29,7 @@ controller, nothing more.
   module composition, no HTTP layer.
 - **Auth: nothing.** No broker integration, no guard, no `User` resolution, no JIT
   provisioning. `users.provider` / `users.providerId` have never been written to.
-- **Logging: nothing.** `FailureRenderer` exists and nothing calls it.
+- **Logging: nothing.** `FailureRenderer` exists and nothing calls it. **Tracing: nothing.**
 - **Authorization loading: nothing.** `Authorization` is pure and synchronous; no component
   is allowed to load the entities it compares (see ADR-0031).
 - **Six of seven feature slices have no `service` lib**: account, wishlist, category,
@@ -52,7 +52,7 @@ controller, nothing more.
 | 7   | Every response is enveloped: `{ status, data }` / `{ status, error }`                                                                                                                                                                | this file   |
 | 8   | Controllers return `Result`; a per-controller failure interceptor maps `ServiceFailure` to `HttpException` with a user-facing message; a global filter builds the envelope                                                           | this file   |
 | 9   | Error bodies carry no failure tag, no metadata, no cause chain in production                                                                                                                                                         | this file   |
-| 10  | Logging at the edge only, with `libs/extraction` the one exception; `nestjs-pino`                                                                                                                                                    | this file   |
+| 10  | ~~Logging at the edge only, with `libs/extraction` the one exception~~; `nestjs-pino`. Edge-only replaced by #28                                                                                                                     | this file   |
 | 11  | Long-running container; migrations as a release step; env validated once at bootstrap with zod                                                                                                                                       | this file   |
 | 12  | `libs/<feature>/data` libs created per slice                                                                                                                                                                                         | this file   |
 | 13  | Firebase Authentication is the broker; lookup by `providerId` alone, `provider` re-synced as drift                                                                                                                                   | ADR-0034    |
@@ -67,6 +67,10 @@ controller, nothing more.
 | 22  | API image: Nx builds, Docker packages the prune output on `node:24-slim`; bundled `migrate.js` (drizzle-orm migrator) for the release step; GHCR, tagged `sha-<short>` and `main`                                                    | ADR-0046    |
 | 23  | Staging on Railway Hobby from the public GHCR image; pre-deploy `node migrate.js`, `/api/health` gate; Infisical → Railway sync instead of CI-read secrets; CI deploys the exact `sha-<short>` tag; prod promotes the same tag later | ADR-0047    |
 | 24  | Pull requests deploy to staging from their head commit; `main` is squash-only, up to date, and gated on `check` + staging deploy; merging promotes the PR's tested image to production, with no rebuild                              | ADR-0048    |
+| 25  | OpenTelemetry SDK preloaded in every environment, local included; OTLP to one Grafana Cloud stack for staging and production, split by `deployment.environment.name`; local Grafana via `compose.yml` + `npm run start:traced`       | ADR-0049    |
+| 26  | `@wish-list/common-tracing`: `@Traced()` decorator and `Trace` (injected, or static like Nest's `Logger`); spans end from the returned `Result`; `note`/`tag` act on the active span                                                 | ADR-0050    |
+| 27  | `Sensitive<T>` runtime wrapper on PII and credential fields in `libs/domain`; `RedactionPolicy` keys shared by pino and the tracing lib                                                                                              | ADR-0051    |
+| 28  | Libs log through `Trace.note` (span event + pino line, `info` by default); no span means log only; background work opens linked root spans                                                                                           | ADR-0052    |
 
 Glossary changes made alongside: **Identity** added; **Status (of a User)** corrected
 (deactivation refuses requests, it does not block login); **Extraction Status** reworded so
@@ -137,6 +141,27 @@ FailureRenderer`, email and auth headers redacted.
      pull requests only, staging restored to production's image on close.
    - 8c. Production — Railway `production` environment, Infisical `prod` values and sync,
      GitHub Environment `production`, `promote` + `deploy-production` on `main`.
+
+9. Observability (ADR-0049–0052). Before M1, so every new slice is traced from its first
+   commit. Split:
+   - 9a. `Sensitive<T>` and `RedactionPolicy` in `@wish-list/common-utils`; wrap
+     `User.email`, `Identity.email`, `Reservation.token` and `Email.create`'s rejected
+     input; `Plain<T>` unwraps; `HttpLoggingRedact` derives its paths from the policy
+     (ADR-0051).
+   - 9b. SDK — `instrumentation.ts` as a third webpack entry, preloaded by the Dockerfile
+     `CMD` and the serve target's `runtimeArgs`; exporters only when an endpoint is set;
+     flush on shutdown; `compose.yml` with `grafana/otel-lgtm` and `npm run start:traced`
+     (ADR-0049).
+   - 9c. `libs/common/tracing` — `TracingModule`, `Trace` (`note`, `tag`, `span`,
+     `current`, `link`), `@Traced()` with Nest metadata copied, Result-aware endings,
+     shared failure-chain flattening, the logging sink, `/testing` helper; lint bans
+     Nest's `Logger` in `libs/**` (ADR-0050, ADR-0052).
+   - 9d. Apply — `enduser.id` from the guard, `app.request.id` on the server span,
+     `@Traced()` on services and repositories, `AccountService` moves to `Trace`,
+     health checks untraced.
+   - 9e. Grafana Cloud — stack, write-only tokens per environment, `OTEL_*` values in
+     Infisical `staging`/`prod` synced to Railway, `service.version` set by the deploy
+     job; verify a staging trace end to end.
 
 ## M1 — Free tier breadth
 
