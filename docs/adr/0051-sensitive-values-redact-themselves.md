@@ -30,9 +30,10 @@ email.map(Email.localPart);      // Sensitive<string>         derived values sta
 - **A class, like `Option`.** A brand (ADR-0006) costs nothing at runtime, so nothing at
   runtime could see it, and redaction is a runtime concern. That is the one difference that
   matters here.
-- **The value sits in a `#private` field.** It's absent from `JSON.stringify`,
-  `Object.keys`, spread and structured clone, so even a serializer that ignores `toJSON`
-  can't reach it.
+- **The value sits in a TypeScript `private` field, defined non-enumerable.** The
+  project doesn't use JS `#private` fields, so the language stays uniform. Defining the
+  field with `enumerable: false` keeps it absent from `Object.keys`, spread and structured
+  clone, so even a serializer that ignores `toJSON` can't reach it.
 - **`toJSON`, `toString` and `Symbol.for('nodejs.util.inspect.custom')`** all return
   `'[redacted]'`. `Symbol.for` needs no `node:` import, so the class stays isomorphic
   (ADR-0043).

@@ -8,3 +8,4 @@ export { UnsortedParams, SortByNameAscending } from './lib/url-params-sort.js';
 export { WithTimeout } from './lib/with-timeout.js';
 export { InFlightCache } from './lib/in-flight-cache.js';
 export { Each } from './lib/each.js';
+export { Sensitive } from './lib/sensitive.js';
