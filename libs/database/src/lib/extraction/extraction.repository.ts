@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Traced } from '@wish-list/common-tracing';
 import { desc, eq } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { Extraction } from '@wish-list/domain';
@@ -18,7 +19,9 @@ import { DatabaseError } from '../database-failure/database-error.js';
 import { DATABASE_CLIENT } from '../client/client.token.js';
 import { extractions } from './extraction.schema.js';
 
+/** Rows never go on spans (ADR-0050): no `params`, no `result`. */
 @Injectable()
+@Traced()
 export class ExtractionRepository
   implements Readable<Extraction>, Insertable<Extraction>
 {

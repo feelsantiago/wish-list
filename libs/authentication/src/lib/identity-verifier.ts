@@ -1,6 +1,7 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Failure } from '@wish-list/common-error';
 import { AsyncResult, Option, Result } from '@wish-list/common-result';
+import { Trace } from '@wish-list/common-tracing';
 import { Identity } from '@wish-list/domain';
 import { jwtVerify } from 'jose';
 import type { JWTPayload, JWTVerifyGetKey } from 'jose';
@@ -37,12 +38,11 @@ export class IdentityVerifier {
     firebase: z.object({ sign_in_provider: z.string() }),
   });
 
-  private readonly logger = new Logger(IdentityVerifier.name);
-
   public constructor(
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly options: AuthenticationModuleOptions,
     @Inject(JWKS) private readonly jwks: JWTVerifyGetKey,
+    @Inject(Trace) private readonly trace: Trace,
   ) {}
 
   public verify(header: Option<string>): AsyncResult<Identity, AuthFailure> {
@@ -104,9 +104,12 @@ export class IdentityVerifier {
   /** `debug` for a missing token (every crawler hit), `warn` otherwise. */
   private log(failure: AuthFailure): void {
     const reason = AuthFailure.reason(failure);
-    const message = `Authentication refused: ${reason}`;
-    match(reason)
-      .with('missing-token', () => this.logger.debug(message))
-      .otherwise(() => this.logger.warn(message));
+    this.trace.note(
+      'Authentication refused',
+      { 'auth.refusal': reason },
+      match(reason)
+        .with('missing-token', () => 'debug' as const)
+        .otherwise(() => 'warn' as const),
+    );
   }
 }

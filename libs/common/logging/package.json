@@ -24,6 +24,7 @@
     "@nestjs/common": "^11.1.28",
     "@wish-list/common-error": "*",
     "@wish-list/common-result": "*",
+    "@wish-list/common-utils": "*",
     "nestjs-pino": "^5.3.1",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",

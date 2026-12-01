@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Option } from '@wish-list/common-result';
+import { Trace, TracingModule } from '@wish-list/common-tracing';
 import type { Identity } from '@wish-list/domain';
 import {
   SignJWT,
@@ -35,6 +35,7 @@ describe('IdentityVerifier', () => {
 
     const moduleRef = await Test.createTestingModule({
       imports: [
+        TracingModule,
         AuthenticationModule.forRoot({
           projectId: PROJECT_ID,
           jwks: createLocalJWKSet({ keys: [jwk] }),
@@ -229,33 +230,33 @@ describe('IdentityVerifier', () => {
     expect((await refusal(bearer('not-a-jwt'))).name).toBe('unauthenticated');
   });
 
-  describe('logging', () => {
-    it('logs a missing token at debug', async () => {
-      const debug = vi.spyOn(Logger.prototype, 'debug');
-      const warn = vi.spyOn(Logger.prototype, 'warn');
+  describe('notes', () => {
+    it('notes a missing token at debug', async () => {
+      const note = vi.spyOn(Trace, 'note');
       await refusal(Option.none());
-      expect(debug).toHaveBeenCalledWith(
-        'Authentication refused: missing-token',
+      expect(note).toHaveBeenCalledWith(
+        'Authentication refused',
+        { 'auth.refusal': 'missing-token' },
+        'debug',
       );
-      expect(warn).not.toHaveBeenCalled();
     });
 
-    it('logs other refusals at warn, without the token', async () => {
-      const warn = vi.spyOn(Logger.prototype, 'warn');
+    it('notes other refusals at warn, without the token', async () => {
+      const note = vi.spyOn(Trace, 'note');
       const token = await sign(claims(), { audience: 'another-project' });
       await refusal(bearer(token));
-      expect(warn).toHaveBeenCalledWith(
-        'Authentication refused: invalid-token',
+      expect(note).toHaveBeenCalledWith(
+        'Authentication refused',
+        { 'auth.refusal': 'invalid-token' },
+        'warn',
       );
-      expect(JSON.stringify(warn.mock.calls)).not.toContain(token);
+      expect(JSON.stringify(note.mock.calls)).not.toContain(token);
     });
 
-    it('logs nothing on success', async () => {
-      const debug = vi.spyOn(Logger.prototype, 'debug');
-      const warn = vi.spyOn(Logger.prototype, 'warn');
+    it('notes nothing on success', async () => {
+      const note = vi.spyOn(Trace, 'note');
       await identity(bearer(await sign()));
-      expect(debug).not.toHaveBeenCalled();
-      expect(warn).not.toHaveBeenCalled();
+      expect(note).not.toHaveBeenCalled();
     });
   });
 });

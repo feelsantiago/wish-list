@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Traced } from '@wish-list/common-tracing';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { CouponRule } from '@wish-list/domain';
 import type { Id } from '@wish-list/domain';
@@ -23,7 +24,9 @@ import { DatabaseFailure } from '../database-failure/database-failure.js';
 import { DATABASE_CLIENT } from '../client/client.token.js';
 import { couponRules } from './coupon-rule.schema.js';
 
+/** Rows never go on spans (ADR-0050): no `params`, no `result`. */
 @Injectable()
+@Traced()
 export class CouponRuleRepository
   implements
     Readable<CouponRule>,

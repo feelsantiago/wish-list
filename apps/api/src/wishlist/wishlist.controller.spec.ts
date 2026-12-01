@@ -6,6 +6,7 @@ import { AccountService } from '@wish-list/account-service';
 import { AuthFailure, IdentityVerifier } from '@wish-list/authentication';
 import { HttpEdgeModule } from '@wish-list/common-http';
 import { LoggingModule } from '@wish-list/common-logging';
+import { TracingModule } from '@wish-list/common-tracing';
 import { AsyncResult, Option } from '@wish-list/common-result';
 import {
   createTestDatabase,
@@ -48,6 +49,7 @@ describe('WishlistController', () => {
     testDb = await createTestDatabase();
     const moduleRef = await Test.createTestingModule({
       imports: [
+        TracingModule,
         LoggingModule.forRootAsync({
           useFactory: () => ({
             level: 'silent',

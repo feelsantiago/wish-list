@@ -29,16 +29,20 @@
     "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
-    "@wish-list/domain": "*",
-    "@wish-list/common-result": "*",
-    "@wish-list/common-error": "*",
+    "@libsql/client": "^0.17.4",
     "@nestjs/common": "^11.1.28",
     "@nestjs/core": "^11.1.28",
     "@nestjs/testing": "^11.1.28",
+    "@wish-list/common-error": "*",
+    "@wish-list/common-result": "*",
+    "@wish-list/common-tracing": "*",
+    "@wish-list/domain": "*",
     "drizzle-orm": "^0.45.2",
-    "@libsql/client": "^0.17.4",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@opentelemetry/api": "~1.10.0"
   }
 }

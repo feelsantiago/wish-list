@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Traced, Untraced } from '@wish-list/common-tracing';
 import { Category } from '@wish-list/domain';
 import type { Plain, Id } from '@wish-list/domain';
 import { AsyncResult, type Option } from '@wish-list/common-result';
@@ -27,7 +28,9 @@ import { DATABASE_CLIENT } from '../client/client.token.js';
 import { CATEGORY_MAPPER } from './category.mapper.js';
 import { categories } from './category.schema.js';
 
+/** Rows never go on spans (ADR-0050): no `params`, no `result`. */
 @Injectable()
+@Traced()
 export class CategoryRepository
   implements
     ScopedReadable<Category, typeof categories>,
@@ -51,6 +54,7 @@ export class CategoryRepository
     this.options = { db, table: categories, mapper };
   }
 
+  @Untraced()
   public withTransaction(tx: Transaction): CategoryRepository {
     return new CategoryRepository(tx, this.mapper);
   }

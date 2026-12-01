@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Traced, Untraced } from '@wish-list/common-tracing';
 import { match } from 'ts-pattern';
 import { AsyncResult, Result } from '@wish-list/common-result';
 import { Extraction, Item, Url } from '@wish-list/domain';
@@ -13,6 +14,7 @@ import { ServiceFailure } from '@wish-list/common-error/service';
 import type { CreateItemInput } from './item.service.types.js';
 
 @Injectable()
+@Traced()
 export class ItemService {
   public constructor(
     private readonly items: ItemRepository,
@@ -39,6 +41,7 @@ export class ItemService {
     );
   }
 
+  @Untraced()
   private reconcile(
     input: { wishlist: Id; category: Id },
     url: Url,

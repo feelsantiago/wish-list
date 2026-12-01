@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Traced } from '@wish-list/common-tracing';
 import { AsyncResult, Option, Result } from '@wish-list/common-result';
 import { UrlMetadata } from '@wish-list/common-utils';
 import { Url, Vendor, VendorDomain } from '@wish-list/domain';
@@ -8,6 +9,7 @@ import { match } from 'ts-pattern';
 import { ExtractionFailure } from '../extraction-failure.js';
 
 @Injectable()
+@Traced()
 export class VendorResolver {
   public constructor(private readonly vendors: VendorRepository) {}
 

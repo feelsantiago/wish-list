@@ -4,6 +4,7 @@ import { Extraction, ExtractionKey, TimeWindow } from '@wish-list/domain';
 import type { Url } from '@wish-list/domain';
 import { ExtractionRepository } from '@wish-list/database';
 import { Inject, Injectable } from '@nestjs/common';
+import { Traced, Untraced } from '@wish-list/common-tracing';
 import { match } from 'ts-pattern';
 import { ExtractionFailure } from './extraction-failure.js';
 import { MODULE_OPTIONS_TOKEN } from './extraction.options.js';
@@ -12,6 +13,7 @@ import { PageProductReader } from './reading/page-product-reader.js';
 import { VendorResolver } from './vendor/vendor-resolver.js';
 
 @Injectable()
+@Traced()
 export class Extractor {
   private readonly inFlight = new InFlightCache<
     ExtractionKey,
@@ -26,11 +28,13 @@ export class Extractor {
     private readonly options: ExtractionModuleOptions,
   ) {}
 
+  @Traced({ params: ['url'] })
   public extract(url: Url): AsyncResult<Extraction, ExtractionFailure> {
     const key = ExtractionKey.fromUrl(url);
     return this.lookup(key, url);
   }
 
+  @Traced({ params: ['url'] })
   public refresh(url: Url): AsyncResult<Extraction, ExtractionFailure> {
     const key = ExtractionKey.fromUrl(url);
     return new AsyncResult(
@@ -38,6 +42,7 @@ export class Extractor {
     );
   }
 
+  @Untraced()
   private lookup(
     key: ExtractionKey,
     url: Url,
@@ -55,6 +60,7 @@ export class Extractor {
       );
   }
 
+  @Untraced()
   private reuse(
     latest: Extraction,
     url: Url,
@@ -90,6 +96,7 @@ export class Extractor {
     );
   }
 
+  @Untraced()
   private reused(
     extraction: Extraction,
   ): AsyncResult<Extraction, ExtractionFailure> {
@@ -139,6 +146,7 @@ export class Extractor {
     );
   }
 
+  @Untraced()
   private record(
     extraction: Extraction,
   ): AsyncResult<Extraction, ExtractionFailure> {

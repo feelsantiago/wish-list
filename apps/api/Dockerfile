@@ -5,7 +5,8 @@
 # which runs, after `api:prune`:
 #   docker build -f apps/api/Dockerfile apps/api/dist
 #
-# Runs the server by default. The release step runs `node migrate.js` instead.
+# Runs the server by default, with the OpenTelemetry SDK preloaded (ADR-0049).
+# The release step runs `node migrate.js` instead, untraced.
 FROM node:24-slim
 
 ENV NODE_ENV=production
@@ -18,6 +19,11 @@ RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 
 COPY . .
 
+# The image's own sha-<short> tag, passed by image.yml. Telemetry reports it
+# as service.version (ADR-0049); set last so it never busts the npm ci layer.
+ARG VERSION=unknown
+ENV SERVICE_VERSION=$VERSION
+
 USER node
 EXPOSE 3000
-CMD ["node", "main.js"]
+CMD ["node", "--require", "./instrumentation.js", "main.js"]

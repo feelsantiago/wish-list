@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Traced, Untraced } from '@wish-list/common-tracing';
 import { HttpService } from '@nestjs/axios';
 import type { AxiosResponse } from 'axios';
 import { firstValueFrom } from 'rxjs';
@@ -17,6 +18,7 @@ const USER_AGENT =
 const CAPTCHA_MARKERS = ['captcha', 'are you a human', 'access denied'];
 
 @Injectable()
+@Traced()
 export class HttpPageFetcher implements PageFetcher {
   private readonly timeout: number;
 
@@ -68,6 +70,7 @@ export class HttpPageFetcher implements PageFetcher {
     );
   }
 
+  @Untraced()
   private _fetch(
     url: Url,
   ): AsyncResult<AxiosResponse<string>, PageFetcherFailure> {

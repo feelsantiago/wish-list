@@ -6,6 +6,7 @@ import { Test } from '@nestjs/testing';
 import { ServiceFailure } from '@wish-list/common-error/service';
 import { HttpEdgeModule } from '@wish-list/common-http';
 import { LoggingModule } from '@wish-list/common-logging';
+import { TracingModule } from '@wish-list/common-tracing';
 import { AsyncResult, Option, err } from '@wish-list/common-result';
 import type { Result } from '@wish-list/common-result';
 import { AccountService } from '@wish-list/account-service';
@@ -95,6 +96,7 @@ describe('AuthGuard', () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [
+        TracingModule,
         LoggingModule.forRootAsync({
           useFactory: () => ({
             level: 'silent',

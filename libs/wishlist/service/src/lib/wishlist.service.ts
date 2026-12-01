@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Traced } from '@wish-list/common-tracing';
 import { ServiceFailure } from '@wish-list/common-error/service';
 import { AsyncResult } from '@wish-list/common-result';
 import { Wishlist } from '@wish-list/domain';
@@ -11,6 +12,7 @@ import type { CreateWishlistRequest } from '@wish-list/wishlist-data';
  * `Wishlist.plain` (ADR-0043).
  */
 @Injectable()
+@Traced()
 export class WishlistService {
   public constructor(
     @Inject(WishlistRepository) private readonly wishlists: WishlistRepository,

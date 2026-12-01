@@ -20,6 +20,9 @@
       "path": "../common/utils/tsconfig.lib.json"
     },
     {
+      "path": "../common/tracing/tsconfig.lib.json"
+    },
+    {
       "path": "../common/result/tsconfig.lib.json"
     },
     {

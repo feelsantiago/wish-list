@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Traced } from '@wish-list/common-tracing';
 import type { AsyncResult } from '@wish-list/common-result';
 import type { Failure } from '@wish-list/common-error';
 import type { HtmlDocument } from '../html/html-document.js';
@@ -10,6 +11,7 @@ import { LLM, Llm } from './llm.js';
 import { productPrompt } from './prompt.js';
 
 @Injectable()
+@Traced()
 export class LlmProductReader {
   private readonly markdownCap: number;
 

@@ -17,6 +17,8 @@ module.exports = {
       // Release-step migrator (ADR-0046), run as `node migrate.js`.
       additionalEntryPoints: [
         { entryName: 'migrate', entryPath: './src/migrate.ts' },
+        // OpenTelemetry SDK (ADR-0049), preloaded with `--require`.
+        { entryName: 'instrumentation', entryPath: './src/instrumentation.ts' },
       ],
       tsConfig: './tsconfig.webpack.json',
       assets: [

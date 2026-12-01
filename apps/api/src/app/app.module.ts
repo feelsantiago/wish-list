@@ -5,12 +5,14 @@ import { AuthenticationModule } from '@wish-list/authentication';
 import { ENV, EnvModule } from '@wish-list/common-config';
 import { HttpEdgeModule } from '@wish-list/common-http';
 import { LoggingModule } from '@wish-list/common-logging';
+import { TracingModule } from '@wish-list/common-tracing';
 import { DatabaseModule } from '@wish-list/database';
 import { ExtractionModule } from '@wish-list/extraction';
 import { WishlistService } from '@wish-list/wishlist-service';
 import { AuthGuard } from '../auth/auth.guard.js';
 import { Env } from '../config/env.js';
 import { HealthController } from '../health/health.controller.js';
+import { TelemetryShutdown } from '../telemetry/telemetry-shutdown.js';
 import { WishlistController } from '../wishlist/wishlist.controller.js';
 
 /** Resolved against the workspace root, where `nx serve` runs the bundle. */
@@ -27,6 +29,7 @@ const ENV_FILE_PATH = 'apps/api/.env';
         requestIdHeader: env.LOG_REQUEST_ID_HEADER,
       }),
     }),
+    TracingModule,
     HttpEdgeModule.forRootAsync({
       inject: [ENV],
       useFactory: (env: Env) => ({ exposeFailures: env.HTTP_EXPOSE_FAILURES }),
@@ -57,6 +60,7 @@ const ENV_FILE_PATH = 'apps/api/.env';
   providers: [
     AccountService,
     WishlistService,
+    TelemetryShutdown,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
 })
