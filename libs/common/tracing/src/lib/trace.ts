@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { isSpanContextValid, trace } from '@opentelemetry/api';
+import { SpanEnding } from './span-ending.js';
+import { TraceAttributes } from './trace-attributes.js';
+import type { SpanOptions } from './trace-options.js';
 import type { NoteLevel } from '@wish-list/common-logging';
 import { Option } from '@wish-list/common-result';
 import { TraceLink } from './trace-link.js';
@@ -13,6 +16,25 @@ import { TraceSpan } from './trace-span.js';
  */
 @Injectable()
 export class Trace {
+  private static readonly TRACER = '@wish-list/common-tracing';
+
+  /**
+   * Opens a child span (or, with `root`, a new trace) around `fn`, active
+   * while it runs, and ends it from what `fn` returns (ADR-0050).
+   */
+  public static span<T>(name: string, options: SpanOptions, fn: () => T): T {
+    return trace.getTracer(Trace.TRACER).startActiveSpan(
+      name,
+      {
+        attributes: TraceAttributes.from(options.attributes ?? {}),
+        links: (options.links ?? []).map((link) => ({ context: link.context })),
+        root: options.root ?? false,
+      },
+      (span) =>
+        SpanEnding.run(span, (options.record ?? []).includes('result'), fn),
+    );
+  }
+
   /** Span event plus log line; logged only when no span is recording (ADR-0052). */
   public static note(
     message: string,
@@ -40,6 +62,10 @@ export class Trace {
       .map((span) => span.spanContext())
       .filter((context) => isSpanContextValid(context))
       .map((context) => TraceLink.of(context));
+  }
+
+  public span<T>(name: string, options: SpanOptions, fn: () => T): T {
+    return Trace.span(name, options, fn);
   }
 
   public note(

@@ -88,7 +88,7 @@ sweeper, periodic tasks, and the after-response half of async extraction.
   `links` is on `span` only, because a decorator can't see runtime values.
 - **`trace.link(): Option<TraceLink>`** captures the active span's context while the
   request is still running. The background half then opens
-  `Trace.span('item.extract', { root: true, links: [...link] }, …)`.
+  `Trace.span('item.extract', { root: true, links: link.map((l) => [l]).unwrapOr([]) }, …)`.
 - In Grafana, the background trace shows a link back to the request that queued it, and
   the request trace isn't stretched by work it doesn't wait for.
 - **A sweeper re-dispatch has no request to link to.** It opens a plain root span. Its

@@ -18,6 +18,9 @@
     },
     {
       "path": "../logging/tsconfig.lib.json"
+    },
+    {
+      "path": "../error/tsconfig.lib.json"
     }
   ],
   "exclude": [
