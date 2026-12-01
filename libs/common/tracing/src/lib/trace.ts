@@ -30,8 +30,7 @@ export class Trace {
         links: (options.links ?? []).map((link) => ({ context: link.context })),
         root: options.root ?? false,
       },
-      (span) =>
-        SpanEnding.run(span, (options.record ?? []).includes('result'), fn),
+      (span) => SpanEnding.run(span, options.result ?? false, fn),
     );
   }
 

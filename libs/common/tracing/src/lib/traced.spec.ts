@@ -36,16 +36,16 @@ describe('@Traced()', () => {
 
       @Traced({
         name: 'item.create',
-        params: ['user'],
-        record: ['params', 'result'],
+        params: ['user', 'url'],
+        result: true,
         attributes: { 'app.feature': 'item' },
       })
       public create(user: { id: string; token: string }, url: string): string {
         return `${user.id}@${url}`;
       }
 
-      @Traced({ record: ['params'] })
-      public loud(id: string): string {
+      @Traced({ params: ['id'] })
+      public loud(id: string, _unlabelled: string): string {
         return id;
       }
 
@@ -70,10 +70,10 @@ describe('@Traced()', () => {
       });
     });
 
-    it("records arguments by position with record: ['params']", () => {
-      service.loud('i1');
+    it('records labelled arguments only', () => {
+      service.loud('i1', 'not recorded');
       expect(tracing.spans()[0]?.attributes).toEqual({
-        'app.params.0': 'i1',
+        'app.params.id': 'i1',
         'code.function.name': 'ItemService.loud',
       });
     });
@@ -85,7 +85,7 @@ describe('@Traced()', () => {
       expect(span?.attributes).toEqual({
         'app.feature': 'item',
         'app.params.user': '{"id":"u1","token":"[redacted]"}',
-        'app.params.1': 'https://shop.test',
+        'app.params.url': 'https://shop.test',
         'code.function.name': 'ItemService.create',
         'app.result': 'u1@https://shop.test',
       });

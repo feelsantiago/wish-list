@@ -26,7 +26,7 @@ import { DATABASE_CLIENT } from '../client/client.token.js';
 import { WISHLIST_MAPPER } from './wishlist.mapper.js';
 import { wishlists } from './wishlist.schema.js';
 
-/** Rows never go on spans (ADR-0050): keep the default, no `record`. */
+/** Rows never go on spans (ADR-0050): no `params`, no `result`. */
 @Injectable()
 @Traced()
 export class WishlistRepository

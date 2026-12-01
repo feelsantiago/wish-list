@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Traced } from '@wish-list/common-tracing';
 import { AsyncResult, Result, ok } from '@wish-list/common-result';
 import type { ExtractionSource, Url } from '@wish-list/domain';
 import { PAGE_FETCHER } from '../fetcher/page-fetcher.js';
@@ -17,6 +18,7 @@ interface FoundReading {
 }
 
 @Injectable()
+@Traced()
 export class PageProductReader {
   public constructor(
     @Inject(PAGE_FETCHER) private readonly fetcher: PageFetcher,

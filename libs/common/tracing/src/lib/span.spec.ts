@@ -33,7 +33,7 @@ describe('Trace.span', () => {
     });
 
     it('records the Ok value as app.result only when asked', () => {
-      Trace.span('work', { record: ['result'] }, () =>
+      Trace.span('work', { result: true }, () =>
         Result.ok({ id: 'i1', token: 't' }),
       );
       expect(only(tracing).attributes).toEqual({
@@ -50,7 +50,7 @@ describe('Trace.span', () => {
     );
 
     it('marks the span ERROR with failure.name and the chain as an event', () => {
-      const result = Trace.span('work', { record: ['result'] }, () =>
+      const result = Trace.span('work', { result: true }, () =>
         Result.err(failure),
       );
 
@@ -136,9 +136,7 @@ describe('Trace.span', () => {
 
   describe('anything else', () => {
     it('ends the span immediately and records the value when asked', () => {
-      expect(Trace.span('work', { record: ['result'] }, () => 'plain')).toBe(
-        'plain',
-      );
+      expect(Trace.span('work', { result: true }, () => 'plain')).toBe('plain');
       expect(only(tracing).attributes).toEqual({ 'app.result': 'plain' });
     });
   });

@@ -19,7 +19,7 @@ import { DatabaseError } from '../database-failure/database-error.js';
 import { DATABASE_CLIENT } from '../client/client.token.js';
 import { extractions } from './extraction.schema.js';
 
-/** Rows never go on spans (ADR-0050): keep the default, no `record`. */
+/** Rows never go on spans (ADR-0050): no `params`, no `result`. */
 @Injectable()
 @Traced()
 export class ExtractionRepository

@@ -24,6 +24,7 @@
     "@nestjs/common": "^11.1.28",
     "@wish-list/common-error": "*",
     "@wish-list/common-result": "*",
+    "@wish-list/common-tracing": "*",
     "@wish-list/database": "*",
     "@wish-list/domain": "*",
     "@wish-list/wishlist-data": "*"

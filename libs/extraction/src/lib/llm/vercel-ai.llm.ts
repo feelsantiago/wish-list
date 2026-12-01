@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Traced } from '@wish-list/common-tracing';
 import { generateObject } from 'ai';
 import { createAnthropic } from '@ai-sdk/anthropic';
 import type { AnthropicProvider } from '@ai-sdk/anthropic';
@@ -11,6 +12,7 @@ import type { ExtractionModuleOptions } from '../extraction.options.js';
 import type { Llm } from './llm.js';
 
 @Injectable()
+@Traced()
 export class VercelAiLlm implements Llm {
   private readonly anthropic: AnthropicProvider;
   private readonly model: string;

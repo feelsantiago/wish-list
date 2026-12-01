@@ -28,7 +28,7 @@ import { DATABASE_CLIENT } from '../client/client.token.js';
 import { CATEGORY_MAPPER } from './category.mapper.js';
 import { categories } from './category.schema.js';
 
-/** Rows never go on spans (ADR-0050): keep the default, no `record`. */
+/** Rows never go on spans (ADR-0050): no `params`, no `result`. */
 @Injectable()
 @Traced()
 export class CategoryRepository

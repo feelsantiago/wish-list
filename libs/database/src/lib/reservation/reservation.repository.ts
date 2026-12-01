@@ -24,7 +24,7 @@ import { DATABASE_CLIENT } from '../client/client.token.js';
 import { RESERVATION_MAPPER } from './reservation.mapper.js';
 import { reservations } from './reservation.schema.js';
 
-/** Rows never go on spans (ADR-0050): keep the default, no `record`. */
+/** Rows never go on spans (ADR-0050): no `params`, no `result`. */
 @Injectable()
 @Traced()
 export class ReservationRepository

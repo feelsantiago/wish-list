@@ -24,7 +24,7 @@ import { DatabaseFailure } from '../database-failure/database-failure.js';
 import { DATABASE_CLIENT } from '../client/client.token.js';
 import { items } from './item.schema.js';
 
-/** Rows never go on spans (ADR-0050): keep the default, no `record`. */
+/** Rows never go on spans (ADR-0050): no `params`, no `result`. */
 @Injectable()
 @Traced()
 export class ItemRepository

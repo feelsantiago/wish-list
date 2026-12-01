@@ -90,14 +90,14 @@ export class TracedMethod {
 
   private wrap(original: Method): Method {
     const name = this.spanName();
-    const record = this.recordedResult();
+    const result = this.options.result ?? false;
     const root = this.options.root;
     const attributes = (args: readonly unknown[]): Record<string, unknown> =>
       this.attributes(args);
     const wrapper: Method = function (this: unknown, ...args: unknown[]) {
       return Trace.span(
         name,
-        { attributes: attributes(args), record, root },
+        { attributes: attributes(args), result, root },
         () => original.apply(this, args),
       );
     };
@@ -118,17 +118,6 @@ export class TracedMethod {
     return this.options.name ?? this.qualifiedName();
   }
 
-  private records(what: 'params' | 'result'): boolean {
-    return (this.options.record ?? []).includes(what);
-  }
-
-  private recordedResult(): readonly 'result'[] {
-    return match(this.records('result'))
-      .with(true, () => ['result'] as const)
-      .with(false, () => [] as const)
-      .exhaustive();
-  }
-
   private attributes(args: readonly unknown[]): Record<string, unknown> {
     return {
       ...this.options.attributes,
@@ -137,17 +126,13 @@ export class TracedMethod {
     };
   }
 
+  /** Only labelled arguments are recorded: a label is the opt-in. */
   private params(args: readonly unknown[]): Record<string, unknown> {
-    return match(this.records('params'))
-      .with(true, () =>
-        Object.fromEntries(
-          args.map((arg, i) => [
-            `app.params.${this.options.params?.[i] ?? i}`,
-            arg,
-          ]),
-        ),
-      )
-      .with(false, () => ({}))
-      .exhaustive();
+    return Object.fromEntries(
+      (this.options.params ?? []).map((label, i) => [
+        `app.params.${label}`,
+        args[i],
+      ]),
+    );
   }
 }

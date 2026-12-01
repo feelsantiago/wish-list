@@ -97,7 +97,7 @@ regardless of type: `authorization`, `cookie`, `set-cookie`, `token`, `password`
   from any other.
 - **Wrapping at the logging call site** (`note('x', { token: Sensitive.of(t) })`)
   (rejected). No domain change, but it relies on every caller remembering, and
-  `@Traced({ record: ['params'] })` has no call site to remember at.
+  `@Traced({ params: ['request'] })` has no call site to remember at.
 - **Wrapping emails as PII** (rejected). It was the first draft of this ADR. It keeps
   emails out of Grafana Cloud, but an operator could no longer find a user's requests or
   failures by the address the user reports, and every display site would need `.reveal()`.

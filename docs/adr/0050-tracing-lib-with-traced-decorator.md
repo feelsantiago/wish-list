@@ -32,7 +32,7 @@ export class ItemService {
   @Traced({
     name: 'item.create',
     params: ['user', 'request'],
-    record: ['params', 'result'],
+    result: true,
   })
   public create(
     user: ActiveUser,
@@ -60,12 +60,12 @@ Trace.span(
 
 ### `@Traced(options?)`
 
-| option       | default                | effect                                                                                    |
-| ------------ | ---------------------- | ----------------------------------------------------------------------------------------- |
-| `name`       | `ClassName.methodName` | span name                                                                                 |
-| `params`     | `[]`                   | names for the arguments, by position. An unnamed argument is recorded as `app.params.<i>` |
-| `record`     | `[]`                   | what goes on the span: any of `'params'`, `'result'`                                      |
-| `attributes` | `{}`                   | fixed attributes added to every span of this method                                       |
+| option       | default                | effect                                                                                                              |
+| ------------ | ---------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `name`       | `ClassName.methodName` | span name                                                                                                           |
+| `params`     | `[]`                   | records the arguments, labelled by position, as `app.params.<label>`. Arguments past the last label aren't recorded |
+| `result`     | `false`                | records the `Ok` value (or plain return value) as `app.result`                                                      |
+| `attributes` | `{}`                   | fixed attributes added to every span of this method                                                                 |
 
 - **Fixed attributes on every span**: `code.function.name` (`ClassName.methodName`, the
   OTel semantic convention), whatever `name` is.
@@ -74,7 +74,10 @@ Trace.span(
   its serialized form has (ADR-0009). Every value goes through the redaction of ADR-0051
   first, and is cut at 1 KB with a `…[truncated]` marker. An attribute can't be nested, and
   a whole `Wishlist` with its items on every span would blow the attribute budget.
-- **`'result'` records the `Ok` value only.** An `Err` is always recorded (see below), so
+- **A label is the opt-in.** There's no separate switch for arguments: naming one records
+  it, so an argument can't be recorded under a meaningless index, and a label can't be
+  silently ignored.
+- **`result` records the `Ok` value only.** An `Err` is always recorded (see below), so
   it needs no opt-in.
 - **On a class**, `@Traced()` wraps every method declared on it, with the defaults. A
   method-level `@Traced()` replaces the class-level one for that method; it doesn't stack.
@@ -185,8 +188,8 @@ Its methods:
   `req.id` (set by pino-http) and `req.user` (set by the `AuthGuard`). A `Trace.tag`
   inside the guard would land on whichever Nest span is active, not the server span.
 - **Repositories** are `@Traced()` at the class level. That gives database timing that no
-  instrumentation provides. Rows are never recorded: repositories keep the default
-  `record: []`, so neither the rows they take nor the rows they return land on a span.
+  instrumentation provides. Rows are never recorded: repositories set neither `params`
+  nor `result`, so neither the rows they take nor the rows they return land on a span.
 - **Testing**: the lib's `/testing` entry exports a helper that registers an
   `InMemorySpanExporter` for a spec and returns the finished spans.
 
@@ -203,8 +206,7 @@ Its methods:
 - **Recording arguments by default** (rejected). It's "powerful" for free, but a
   `request` body, an `ActiveUser` or a whole row would land on every span, and every
   class-level `@Traced()` so far had to turn it off. Recording is opt-in per method
-  (`record: ['params']`, `['result']`); what is recorded is redacted (ADR-0051) and
-  capped.
+  (`params: [...]`, `result: true`); what is recorded is redacted (ADR-0051) and capped.
 - **A predicate option to pick what is recorded** (rejected). Options here are value lists.
   Secrecy is a property of the value (`Sensitive`), not of each call site.
 - **Decorator plus `Trace`, injected or static like Nest's `Logger`, Result-aware**

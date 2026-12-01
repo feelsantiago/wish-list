@@ -26,7 +26,7 @@ import { DATABASE_CLIENT } from '../client/client.token.js';
 import { USER_MAPPER } from './user.mapper.js';
 import { users } from './user.schema.js';
 
-/** Rows never go on spans (ADR-0050): keep the default, no `record`. */
+/** Rows never go on spans (ADR-0050): no `params`, no `result`. */
 @Injectable()
 @Traced()
 export class UserRepository
