@@ -70,13 +70,13 @@ loaded through `require` and can be patched.
 
 The SDK reads the standard `OTEL_*` variables itself. Nothing is hardcoded.
 
-| variable                      | value                                                                                | source                       |
-| ----------------------------- | ------------------------------------------------------------------------------------ | ---------------------------- |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | the stack's OTLP gateway, `https://otlp-gateway-<region>.grafana.net/otlp`           | Infisical → Railway          |
-| `OTEL_EXPORTER_OTLP_HEADERS`  | `Authorization=Basic <base64(instanceId:token)>`                                     | Infisical → Railway (secret) |
-| `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf`                                                                      | Infisical → Railway          |
-| `OTEL_SERVICE_NAME`           | `wishlist-api`                                                                       | Infisical → Railway          |
-| `OTEL_RESOURCE_ATTRIBUTES`    | `deployment.environment.name=staging` or `production`, `service.version=<image sha>` | Infisical → Railway          |
+| variable                      | value                                                                      | source                       |
+| ----------------------------- | -------------------------------------------------------------------------- | ---------------------------- |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | the stack's OTLP gateway, `https://otlp-gateway-<region>.grafana.net/otlp` | Infisical → Railway          |
+| `OTEL_EXPORTER_OTLP_HEADERS`  | `Authorization=Basic <base64(instanceId:token)>`                           | Infisical → Railway (secret) |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf`                                                            | Infisical → Railway          |
+| `OTEL_SERVICE_NAME`           | `wishlist-api`                                                             | Infisical → Railway          |
+| `OTEL_RESOURCE_ATTRIBUTES`    | `deployment.environment.name=staging` or `production`                      | Infisical → Railway          |
 
 - **These variables are not part of the app's zod `Env` (ADR-0033).** They are read
   before Nest exists, by code we don't own.
@@ -90,7 +90,13 @@ The SDK reads the standard `OTEL_*` variables itself. Nothing is hardcoded.
   can't read any. Staging and production use separate tokens, so one can be revoked
   without touching the other.
 - **`service.version`** is the same `sha-<short>` the image is tagged with (ADR-0047), so
-  a trace names the exact build that served it. CI already knows this tag when it deploys.
+  a trace names the exact build that served it. It is baked into the image, not set at
+  deploy: `image.yml` passes it as the `VERSION` build arg, the Dockerfile turns it into
+  `SERVICE_VERSION`, and `Telemetry` adds it as a resource attribute. The image is
+  immutable and named by that sha, so promotion, `restore-staging` and rollbacks report
+  the right version with no deploy-time step. A deploy-time variable would have to merge
+  with the Infisical-synced `OTEL_RESOURCE_ATTRIBUTES`, and changing a Railway variable
+  redeploys the service.
 - **Railway's own tracing stays off.** It would inject its own `OTEL_*` variables on
   deploy, pointing at Railway's receiver instead of Grafana.
 
@@ -135,8 +141,7 @@ can't be reached.
   outside our control. The pipeline is plain OTLP, so moving to another backend means
   changing the endpoint and headers, nothing else.
 - Five new variables in each Infisical environment (`staging`, `prod`), synced to Railway
-  like the rest (ADR-0045). `service.version` is set by the deploy job, not stored in
-  Infisical.
+  like the rest (ADR-0045). `service.version` comes from the image, not Infisical.
 - To look at traces locally, a `compose.yml` at the repository root runs
   `grafana/otel-lgtm`: Grafana, Tempo, Loki and an OTLP receiver in one container. Grafana
   is mapped to host port `3001`, because the API already uses `3000`. The receiver is on

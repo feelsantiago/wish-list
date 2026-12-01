@@ -25,6 +25,7 @@ type Instrumentations = NonNullable<
 
 /** The `startNodeSdk` options this class sets: all from-env, none from a file. */
 interface SdkOptions {
+  readonly resourceAttributes: Attributes;
   readonly spanProcessors: SpanProcessor[];
   readonly logRecordProcessors: LogRecordProcessor[];
   readonly instrumentations: Instrumentations;
@@ -47,11 +48,18 @@ export class Telemetry {
 
   private static readonly HEALTH_PATH = '/api/health';
 
-  /** Empty when unset: no exporters. */
-  private constructor(private readonly endpoint: string) {}
+  private constructor(
+    /** Empty when unset: no exporters. */
+    private readonly endpoint: string,
+    /** The image's `sha-<short>`, baked in at build time; empty outside an image. */
+    private readonly version: string,
+  ) {}
 
   public static fromEnv(env: NodeJS.ProcessEnv): Telemetry {
-    return new Telemetry(env['OTEL_EXPORTER_OTLP_ENDPOINT'] ?? '');
+    return new Telemetry(
+      env['OTEL_EXPORTER_OTLP_ENDPOINT'] ?? '',
+      env['SERVICE_VERSION'] ?? '',
+    );
   }
 
   /**
@@ -83,6 +91,7 @@ export class Telemetry {
 
   public options(): SdkOptions {
     return {
+      resourceAttributes: this.resourceAttributes(),
       spanProcessors: this.spanProcessors(),
       logRecordProcessors: this.logRecordProcessors(),
       instrumentations: [
@@ -100,6 +109,15 @@ export class Telemetry {
         new PinoInstrumentation({ enabled: false }),
       ],
     };
+  }
+
+  /** `service.version` names the exact build behind a trace (ADR-0049). */
+  private resourceAttributes(): Attributes {
+    return match(this.version)
+      .with(P.string.minLength(1), (version) => ({
+        'service.version': version,
+      }))
+      .otherwise(() => ({}));
   }
 
   private spanProcessors(): SpanProcessor[] {

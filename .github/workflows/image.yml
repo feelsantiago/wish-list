@@ -61,8 +61,10 @@ jobs:
           EXTRA_TAG: ${{ inputs.extra-tag }}
         run: |
           image="ghcr.io/${OWNER,,}/wish-list-api"
-          ref="$image:sha-${SHA::7}"
+          version="sha-${SHA::7}"
+          ref="$image:$version"
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           {
             echo "tags<<EOF"
             echo "$ref"
@@ -84,5 +86,7 @@ jobs:
           push: true
           tags: ${{ steps.tags.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # Reported as service.version on every span and log (ADR-0049).
+          build-args: VERSION=${{ steps.tags.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

@@ -19,6 +19,11 @@ RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 
 COPY . .
 
+# The image's own sha-<short> tag, passed by image.yml. Telemetry reports it
+# as service.version (ADR-0049); set last so it never busts the npm ci layer.
+ARG VERSION=unknown
+ENV SERVICE_VERSION=$VERSION
+
 USER node
 EXPOSE 3000
 CMD ["node", "--require", "./instrumentation.js", "main.js"]

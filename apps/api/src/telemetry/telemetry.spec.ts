@@ -39,6 +39,19 @@ describe('Telemetry', () => {
     });
   });
 
+  describe('service.version', () => {
+    it('comes from SERVICE_VERSION, baked into the image', () => {
+      expect(
+        Telemetry.fromEnv({ SERVICE_VERSION: 'sha-abc1234' }).options()
+          .resourceAttributes,
+      ).toEqual({ 'service.version': 'sha-abc1234' });
+    });
+
+    it('is left out outside an image', () => {
+      expect(Telemetry.fromEnv({}).options().resourceAttributes).toEqual({});
+    });
+  });
+
   describe('instrumentations', () => {
     const instrumentations = Telemetry.fromEnv({})
       .options()
