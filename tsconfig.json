@@ -47,6 +47,9 @@
     },
     {
       "path": "./libs/wishlist/service"
+    },
+    {
+      "path": "./libs/common/tracing"
     }
   ]
 }
