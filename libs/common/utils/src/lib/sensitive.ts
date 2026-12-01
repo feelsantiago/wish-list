@@ -1,3 +1,5 @@
+import { RedactionPolicy } from './redaction-policy.js';
+
 /**
  * A value that must never reach a log line, a span or an error message
  * (ADR-0051). Every serialized form is `[redacted]`; `reveal()` is the one
@@ -7,8 +9,6 @@
  * `Object.keys`, spread and structured clone skip it as well.
  */
 export class Sensitive<T> {
-  private static readonly censor = '[redacted]';
-
   declare private readonly value: T;
 
   private constructor(value: T) {
@@ -32,14 +32,14 @@ export class Sensitive<T> {
   }
 
   public toJSON(): string {
-    return Sensitive.censor;
+    return RedactionPolicy.censor;
   }
 
   public toString(): string {
-    return Sensitive.censor;
+    return RedactionPolicy.censor;
   }
 
   public [Symbol.for('nodejs.util.inspect.custom')](): string {
-    return Sensitive.censor;
+    return RedactionPolicy.censor;
   }
 }
