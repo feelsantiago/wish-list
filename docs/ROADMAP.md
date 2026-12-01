@@ -145,9 +145,8 @@ FailureRenderer`, email and auth headers redacted.
 9. Observability (ADR-0049–0052). Before M1, so every new slice is traced from its first
    commit. Split:
    - 9a. `Sensitive<T>` and `RedactionPolicy` in `@wish-list/common-utils`; wrap
-     `User.email`, `Identity.email`, `Reservation.token` and `Email.create`'s rejected
-     input; `Plain<T>` unwraps; `HttpLoggingRedact` derives its paths from the policy
-     (ADR-0051).
+     `Reservation.token`; `Plain<T>` unwraps; `HttpLoggingRedact` derives its paths from
+     the policy and stops censoring `email` (ADR-0051).
    - 9b. SDK — `instrumentation.ts` as a third webpack entry, preloaded by the Dockerfile
      `CMD` and the serve target's `runtimeArgs`; exporters only when an endpoint is set;
      flush on shutdown; `compose.yml` with `grafana/otel-lgtm` and `npm run start:traced`

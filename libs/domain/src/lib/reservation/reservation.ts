@@ -1,5 +1,6 @@
 import { z, ZodError } from 'zod';
 import { Result } from '@wish-list/common-result';
+import { Sensitive } from '@wish-list/common-utils';
 import type { Plain } from '../plain/plain.js';
 import { Id } from '../id/id.js';
 import { Uuid } from '../id/uuid.js';
@@ -9,7 +10,8 @@ export interface Reservation {
   readonly id: Id;
   readonly item: Id;
   readonly name: string;
-  readonly token: string;
+  /** Bearer credential (ADR-0015): whoever holds it can cancel. */
+  readonly token: Sensitive<string>;
   readonly createdAt: Date;
 }
 
@@ -36,7 +38,7 @@ export namespace Reservation {
         id: Id.generate(),
         item: input.item,
         name: value.name,
-        token: Uuid.generate(),
+        token: Sensitive.of(Uuid.generate()),
         createdAt: new Date(),
       }));
   }
@@ -46,7 +48,7 @@ export namespace Reservation {
       id: plain.id as Id,
       item: plain.item as Id,
       name: plain.name,
-      token: plain.token,
+      token: Sensitive.of(plain.token),
       createdAt: new Date(plain.createdAt),
     };
   }
@@ -56,7 +58,7 @@ export namespace Reservation {
       id: reservation.id,
       item: reservation.item,
       name: reservation.name,
-      token: reservation.token,
+      token: reservation.token.reveal(),
       createdAt: reservation.createdAt.toISOString(),
     };
   }

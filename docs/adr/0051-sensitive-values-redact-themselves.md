@@ -1,28 +1,29 @@
 # Sensitive values redact themselves: `Sensitive<T>`
 
-ADR-0035 redacts by **path**. pino censors `email` at the top level, one level down, and
-inside failure metadata, and its consequences admit the gap: an `email` nested deeper than
-the listed paths is printed. ADR-0050 makes the gap wider. `@Traced()` records parameters
-and results, `note` and `tag` take arbitrary attributes, and none of them has a path a
-redact list could know in advance. Paths describe where a value happens to sit. What we
-actually know is which values are secret.
+ADR-0035 redacts by **path**: a fixed list of places in a log line where a secret might
+sit. ADR-0050 makes that list unworkable. `@Traced()` records parameters and results,
+`note` and `tag` take arbitrary attributes, and none of them has a path a redact list
+could know in advance. Paths describe where a value happens to sit. What we actually know
+is which values are secret.
 
-**`Sensitive<T>` wraps a value that must never reach a log line, a span or an error
-message. It is a runtime wrapper whose every serialized form is `[redacted]`. Code that
-needs the value calls `.reveal()`, and that call is the one greppable place where a secret
-leaves its wrapper. PII and credential fields in `libs/domain` hold `Sensitive<…>`, so a
-domain object can be logged or recorded whole. The path list stays, shrunk to transport
-data no domain type owns (headers), and is shared by pino and the tracing lib.**
+**`Sensitive<T>` wraps a credential: a value that grants access on its own and must never
+reach a log line, a span or an error message. It is a runtime wrapper whose every
+serialized form is `[redacted]`. Code that needs the value calls `.reveal()`, and that call
+is the one greppable place where a secret leaves its wrapper. Credential fields in
+`libs/domain` hold `Sensitive<…>`, so a domain object can be logged or recorded whole.
+Emails are not wrapped: they are what an operator searches logs and traces by. The path
+list stays, shrunk to transport credentials no domain type owns, and is shared by pino and
+the tracing lib.**
 
 ```ts
-const email = Sensitive.of(Email.from('jane@x.com'));
+const token = Sensitive.of(Uuid.generate());
 
-JSON.stringify({ email });       // {"email":"[redacted]"}   pino, span attributes, failure metadata
-`${email}`;                      // "[redacted]"             template literals, Failure messages
-util.inspect(email);             // [redacted]               console.log, pino-pretty, vitest diffs
-email.reveal();                  // 'jane@x.com'             the only way out
-email.equals(other);             // compares revealed values; `===` compares wrappers
-email.map(Email.localPart);      // Sensitive<string>         derived values stay wrapped
+JSON.stringify({ token }); // {"token":"[redacted]"}   pino, span attributes, failure metadata
+`${token}`; // "[redacted]"             template literals, Failure messages
+util.inspect(token); // [redacted]               console.log, pino-pretty, vitest diffs
+token.reveal(); // '7f3c…'                  the only way out
+token.equals(other); // compares revealed values; `===` compares wrappers
+token.map(hash); // Sensitive<string>         derived values stay wrapped
 ```
 
 ### Shape
@@ -45,49 +46,45 @@ email.map(Email.localPart);      // Sensitive<string>         derived values sta
 
 ### What is wrapped
 
-Anything that identifies a person privately, or grants access on its own:
+Anything that grants access on its own:
 
-| field                           | why                                                                               |
-| ------------------------------- | --------------------------------------------------------------------------------- |
-| `User.email`, `Identity.email`  | PII, and the reason ADR-0035's paths exist                                         |
-| `Reservation.token` (ADR-0015)  | a bearer credential: whoever has it can cancel the Reservation                     |
-| rejected input in `DomainFailure.validation` from `Email.create` | the raw string that failed validation, before it ever became an `Email` |
+| field                          | why                                                            |
+| ------------------------------ | -------------------------------------------------------------- |
+| `Reservation.token` (ADR-0015) | a bearer credential: whoever has it can cancel the Reservation |
 
+- **Emails are not wrapped** (`User.email`, `Identity.email`, `Email.create`'s rejected
+  input). An email is how a user identifies themselves to support. It is the key an
+  operator searches logs, traces and failures by, and it doesn't grant access on its own.
+  Wrapping it would hide the one field that ties an incident to a person.
 - **Names are not wrapped** (`User.name`, a Reservation's viewer name). Names are display
   values: a Reservation's name exists precisely to be shown to other viewers (CONTEXT.md).
-  They identify a person far less than an email does, and wrapping them would cost a
-  `.reveal()` at every display site. Revisit if a name ever becomes a login key.
 - **Credentials that never enter the domain** (the Firebase ID token, the `Authorization`
-  header) stay covered by the path list below. No domain type holds them.
-- **New fields** of the same kind (a Reservation guest's email in Pro, an API key) are
-  `Sensitive` from the first commit. This is a review rule.
+  header, cookies) stay covered by the key list below. No domain type holds them.
+- **New credential fields** (an API key, a password reset token) are `Sensitive` from the
+  first commit. This is a review rule.
 
 ### Effects on the domain
 
 - **`Plain<T>` unwraps.** `Plain<Sensitive<X>>` is `Plain<X>`, checked before the generic
   object branch (ADR-0009's ordering note). `Entity.plain` calls `.reveal()`, and
   `Entity.from` calls `Sensitive.of`. The wire format and the database rows don't change.
-  `GET /me` still returns the caller's own email, because `plain` is the deliberate way
-  out.
-- **Equality**: `User.sync`'s email drift check (`identity.email !== user.email`) becomes
-  `!identity.email.equals(user.email)`. `===` on two wrappers is always false, so a missed
-  site re-syncs every sign-in rather than leaking. That is visible and harmless.
-- **`Email.localPart`** keeps taking an `Email`. Callers go through `email.map(...)` or
-  `reveal()` first. The fallback name (ADR-0040) is shown to the user, so its caller
-  reveals it.
-- **Zod schemas** (`User.$`, `Email.$`) validate the plain shape and stay as they are.
+- **Equality**: two wrappers are compared with `.equals`, never `===`, which is always
+  false.
+- **Zod schemas** validate the plain shape and stay as they are.
+- **Tests**: vitest's `toEqual` sees no enumerable field on a `Sensitive`, so any two
+  wrappers compare equal. Specs that round-trip a wrapped field assert `.equals` as well.
 
-### The path list, shared
+### The key list, shared
 
 `RedactionPolicy`, also in `@wish-list/common-utils`, holds the **keys** that are secret
-regardless of type: `authorization`, `cookie`, `set-cookie`, `email`, `token`, `password`.
+regardless of type: `authorization`, `cookie`, `set-cookie`, `token`, `password`.
 
 - `HttpLoggingRedact` (ADR-0035) derives its pino paths from these keys. It no longer
-  keeps its own list.
+  keeps its own list, and it stops censoring `email`.
 - The tracing lib (ADR-0050) uses the same keys as a `JSON.stringify` replacer when it
   records a parameter, a result or an attribute.
-- **`email` and `token` stay in the list after the domain wraps them.** They're a
-  backstop. A raw `email` key showing up means someone revealed a value and passed it on,
+- **`token` stays in the list after the domain wraps `Reservation.token`.** It's a
+  backstop. A raw `token` key showing up means someone revealed a value and passed it on,
   and the backstop still censors it.
 
 ## Considered options
@@ -98,25 +95,27 @@ regardless of type: `authorization`, `cookie`, `set-cookie`, `email`, `token`, `
 - **A branded `Sensitive` type** (rejected). Zero runtime cost and consistent with
   ADR-0006, but the brand is erased, so no logger or span could tell a sensitive string
   from any other.
-- **Wrapping at the logging call site** (`note('x', { email: Sensitive.of(e) })`)
+- **Wrapping at the logging call site** (`note('x', { token: Sensitive.of(t) })`)
   (rejected). No domain change, but it relies on every caller remembering, and
   `@Traced({ record: ['params'] })` has no call site to remember at.
+- **Wrapping emails as PII** (rejected). It was the first draft of this ADR. It keeps
+  emails out of Grafana Cloud, but an operator could no longer find a user's requests or
+  failures by the address the user reports, and every display site would need `.reveal()`.
 - **Redacting in an OTel Collector** (rejected in ADR-0049). It would need an extra
   service, and wouldn't cover stdout.
-- **Runtime wrapper on domain fields, plus a shared key list for transport data**
+- **Runtime wrapper on domain credentials, plus a shared key list for transport data**
   (chosen).
 
 ## Consequences
 
 - `reveal()` is greppable. A review of where secrets leave their wrapper is
   `grep -rn "\.reveal()"`.
-- The domain change touches `User`, `Identity`, `Email.create`'s failure metadata, and
-  `Reservation`, along with their `plain`/`from` and specs. It is its own implementation
-  step, ahead of the tracing lib, so the tracing lib never sees an unwrapped email.
-- A test asserts the four serialization routes (`JSON.stringify`, template literal,
-  `util.inspect`, pino with an OTel log record) all print `[redacted]`.
+- The domain change touches only `Reservation` and `Plain<T>`. It is its own
+  implementation step, ahead of the tracing lib.
+- A test asserts the serialization routes (`JSON.stringify`, template literal,
+  `util.inspect`, pino) all print `[redacted]`.
+- Emails appear in logs, spans and failure metadata, and so in Grafana Cloud. Retention
+  there (ADR-0049) is the control, and a deletion request has to account for it.
 - Calling `.reveal()` and passing the result into a log is still possible. The key
   backstop catches it under known keys only. This is the residual risk, and review is the
   control.
-- ADR-0035's consequence about deeply nested emails is resolved for domain values. It
-  still applies to raw strings under unknown keys.

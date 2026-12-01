@@ -12,7 +12,10 @@ describe('Reservation.create', () => {
     expect(reservation.id).toBeTruthy();
     expect(reservation.item).toBe(item);
     expect(reservation.name).toBe('Alex');
-    expect(reservation.token).toBeTruthy();
+    expect(reservation.token.reveal()).toBeTruthy();
+    expect(JSON.stringify(reservation)).not.toContain(
+      reservation.token.reveal(),
+    );
     expect(reservation.createdAt).toBeInstanceOf(Date);
   });
 
@@ -32,8 +35,8 @@ describe('Reservation round-trip', () => {
     expect(result.isOk()).toBe(true);
     if (result.isErr()) return;
     const reservation = result.value;
-    expect(Reservation.from(Reservation.plain(reservation))).toEqual(
-      reservation,
-    );
+    const restored = Reservation.from(Reservation.plain(reservation));
+    expect(restored).toEqual(reservation);
+    expect(restored.token.equals(reservation.token)).toBe(true);
   });
 });
