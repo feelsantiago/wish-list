@@ -1,0 +1,9 @@
+# Local trace viewer (ADR-0049): Grafana, Tempo, Loki and an OTLP receiver in
+# one container. `npm run start:traced` starts it and points the API at it.
+# Grafana: http://localhost:3001 (the API owns 3000). OTLP/HTTP: 4318.
+services:
+  otel-lgtm:
+    image: grafana/otel-lgtm:0.41.1
+    ports:
+      - '3001:3000'
+      - '4318:4318'

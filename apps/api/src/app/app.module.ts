@@ -11,6 +11,7 @@ import { WishlistService } from '@wish-list/wishlist-service';
 import { AuthGuard } from '../auth/auth.guard.js';
 import { Env } from '../config/env.js';
 import { HealthController } from '../health/health.controller.js';
+import { TelemetryShutdown } from '../telemetry/telemetry-shutdown.js';
 import { WishlistController } from '../wishlist/wishlist.controller.js';
 
 /** Resolved against the workspace root, where `nx serve` runs the bundle. */
@@ -57,6 +58,7 @@ const ENV_FILE_PATH = 'apps/api/.env';
   providers: [
     AccountService,
     WishlistService,
+    TelemetryShutdown,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
 })

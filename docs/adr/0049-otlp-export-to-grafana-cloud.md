@@ -57,20 +57,25 @@ loaded through `require` and can be patched.
 - `instrumentation.ts` stays tiny. It starts the SDK, exposes its shutdown, and imports
   nothing from the workspace. The exporters are flushed during Nest's shutdown
   (`enableShutdownHooks`), after the app stops taking requests, so the spans of the last
-  requests aren't lost on a redeploy. Exactly where the flush is triggered is settled in
-  the implementation step: Nest re-raises the signal once its hooks finish, so a separate
-  `SIGTERM` listener could be cut off mid-flush.
+  requests aren't lost on a redeploy. A separate `SIGTERM` listener could be cut off
+  mid-flush, because Nest re-raises the signal once its hooks finish. So
+  `instrumentation.ts` leaves the SDK's shutdown on `globalThis` under
+  `Symbol.for('wish-list.telemetry.shutdown')`, and a `TelemetryShutdown` provider in
+  `apps/api` calls it from `onApplicationShutdown`. The two are separate webpack bundles,
+  so a global symbol is the only handle they share. The call always resolves: a failed
+  final export is already reported by the SDK's diagnostic logger, and a rejected hook
+  would make Nest exit with code 1.
 
 ### Configuration
 
 The SDK reads the standard `OTEL_*` variables itself. Nothing is hardcoded.
 
-| variable                      | value                                                                                  | source                       |
-| ----------------------------- | -------------------------------------------------------------------------------------- | ---------------------------- |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | the stack's OTLP gateway, `https://otlp-gateway-<region>.grafana.net/otlp`             | Infisical → Railway          |
-| `OTEL_EXPORTER_OTLP_HEADERS`  | `Authorization=Basic <base64(instanceId:token)>`                                       | Infisical → Railway (secret) |
-| `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf`                                                                        | Infisical → Railway          |
-| `OTEL_SERVICE_NAME`           | `wishlist-api`                                                                         | Infisical → Railway          |
+| variable                      | value                                                                                | source                       |
+| ----------------------------- | ------------------------------------------------------------------------------------ | ---------------------------- |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | the stack's OTLP gateway, `https://otlp-gateway-<region>.grafana.net/otlp`           | Infisical → Railway          |
+| `OTEL_EXPORTER_OTLP_HEADERS`  | `Authorization=Basic <base64(instanceId:token)>`                                     | Infisical → Railway (secret) |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf`                                                                      | Infisical → Railway          |
+| `OTEL_SERVICE_NAME`           | `wishlist-api`                                                                       | Infisical → Railway          |
 | `OTEL_RESOURCE_ATTRIBUTES`    | `deployment.environment.name=staging` or `production`, `service.version=<image sha>` | Infisical → Railway          |
 
 - **These variables are not part of the app's zod `Env` (ADR-0033).** They are read
