@@ -4,6 +4,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Logger } from 'nestjs-pino';
 import { LoggingModule } from './logging.module.js';
+import { NoteSink } from './note-sink.js';
 import { PinoFailureRenderer } from './pino-failure-renderer.js';
 
 @Controller()
@@ -59,6 +60,11 @@ describe('LoggingModule.forRootAsync', () => {
   it('generates an id when none is sent', async () => {
     const res = await ping();
     expect(res.headers.get('x-request-id')).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('installs NoteSink on init, at the configured level', () => {
+    // level is 'silent' in boot(): nothing is enabled once the sink is installed.
+    expect(NoteSink.isLevelEnabled('error')).toBe(false);
   });
 
   it('provides PinoFailureRenderer globally', () => {

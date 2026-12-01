@@ -18,8 +18,15 @@ work, which has no request, opens its own root span and links it to the span tha
 it.**
 
 ```ts
-this.trace.note('vendor resolved', { 'vendor.id': vendor.id, provisional: true });
-this.trace.note('structured data missing, falling back to llm', { strategy }, 'warn');
+this.trace.note('vendor resolved', {
+  'vendor.id': vendor.id,
+  provisional: true,
+});
+this.trace.note(
+  'structured data missing, falling back to llm',
+  { strategy },
+  'warn',
+);
 ```
 
 ```
@@ -43,8 +50,12 @@ note('vendor resolved', {…})
   nestjs-pino already keeps (its `AsyncLocalStorage` store, falling back to the root
   logger outside a request). The line gets `req.id` like every other request log, and
   `trace_id` / `span_id` from `instrumentation-pino`. `@wish-list/common-logging` exposes
-  this as a small static sink, so the tracing lib needs no DI to write. The exact hook into
-  nestjs-pino's store is settled in the implementation step.
+  this as `NoteSink`, a small static sink, so the tracing lib needs no DI to write.
+  nestjs-pino doesn't export its store, so `NoteSink` is a `LoggingModule` provider that
+  receives `PinoLogger` and keeps it in a static field on `onModuleInit`. Every write reads
+  `PinoLogger.logger`, the public getter that resolves the request-bound logger or the
+  root one. Before the module initialises (and in unit tests without it), `write` does
+  nothing and every level counts as enabled, so span events aren't dropped there.
 - **Redaction**: attributes go through `RedactionPolicy` and `Sensitive` (ADR-0051) once,
   before either output, so the event and the line can't differ. pino's own `redact` still
   runs on the line as the backstop.
