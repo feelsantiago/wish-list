@@ -17,6 +17,9 @@ export class TracedMethod {
   /** Marks a wrapper, so a class-level `@Traced()` skips methods already traced. */
   private static readonly MARK = Symbol.for('wish-list.traced');
 
+  /** Set by `@Untraced()`: a class-level `@Traced()` leaves the method alone. */
+  private static readonly OPT_OUT = Symbol.for('wish-list.untraced');
+
   /** Nest lifecycle hooks: boot work shouldn't start traces without a parent. */
   private static readonly LIFECYCLE = new Set([
     'constructor',
@@ -45,9 +48,16 @@ export class TracedMethod {
     );
   }
 
+  /** Marks a method so a class-level `@Traced()` skips it. */
+  public static optOut(descriptor: PropertyDescriptor): void {
+    Reflect.defineMetadata(TracedMethod.OPT_OUT, true, descriptor.value);
+  }
+
   /**
    * Wraps every plain method on the prototype. Getters and setters have no
    * `value` and are skipped; a custom `name` only makes sense per method.
+   * TypeScript's `private` is erased at runtime, so private helpers are
+   * wrapped too unless marked `@Untraced()`.
    */
   public static decorateClass(
     target: TracedClass,
@@ -73,7 +83,8 @@ export class TracedMethod {
   private static isUntracedMethod(value: unknown): value is Method {
     return (
       typeof value === 'function' &&
-      Reflect.getMetadata(TracedMethod.MARK, value) !== true
+      Reflect.getMetadata(TracedMethod.MARK, value) !== true &&
+      Reflect.getMetadata(TracedMethod.OPT_OUT, value) !== true
     );
   }
 

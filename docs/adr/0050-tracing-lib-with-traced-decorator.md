@@ -29,12 +29,21 @@ export class ItemService {
     @Inject(Extractor) private readonly extractor: Extractor,
   ) {}
 
-  @Traced({ name: 'item.create', params: ['user', 'request'], record: ['params', 'result'] })
-  public create(user: ActiveUser, request: CreateItemRequest): AsyncResult<Item, ServiceFailure> {
+  @Traced({
+    name: 'item.create',
+    params: ['user', 'request'],
+    record: ['params', 'result'],
+  })
+  public create(
+    user: ActiveUser,
+    request: CreateItemRequest,
+  ): AsyncResult<Item, ServiceFailure> {
     return Result.safeTry(this, async function* () {
       const url = yield* Url.create(request.url).mapErr(ServiceFailure.invalid);
       this.trace.tag({ 'item.url.host': url.host });
-      const extraction = yield* this.extractor.extract(url).mapErr(ServiceFailure.unexpected);
+      const extraction = yield* this.extractor
+        .extract(url)
+        .mapErr(ServiceFailure.unexpected);
       this.trace.note('extraction finished', { strategy: extraction.strategy });
       // ...
     });
@@ -42,18 +51,20 @@ export class ItemService {
 }
 
 // outside DI (a plain strategy class): the static form, one span per strategy tried
-Trace.span('structured.strategy', { attributes: { strategy: strategy.name } }, () =>
-  strategy.parse(document),
+Trace.span(
+  'structured.strategy',
+  { attributes: { strategy: strategy.name } },
+  () => strategy.parse(document),
 );
 ```
 
 ### `@Traced(options?)`
 
-| option       | default                | effect                                                                                     |
-| ------------ | ---------------------- | ------------------------------------------------------------------------------------------ |
-| `name`       | `ClassName.methodName` | span name                                                                                  |
+| option       | default                | effect                                                                                    |
+| ------------ | ---------------------- | ----------------------------------------------------------------------------------------- |
+| `name`       | `ClassName.methodName` | span name                                                                                 |
 | `params`     | `[]`                   | names for the arguments, by position. An unnamed argument is recorded as `app.params.<i>` |
-| `record`     | `['params']`           | what goes on the span: any of `'params'`, `'result'`                                       |
+| `record`     | `['params']`           | what goes on the span: any of `'params'`, `'result'`                                      |
 | `attributes` | `{}`                   | fixed attributes added to every span of this method                                       |
 
 - **Fixed attributes on every span**: `code.function.name` (`ClassName.methodName`, the
@@ -65,11 +76,15 @@ Trace.span('structured.strategy', { attributes: { strategy: strategy.name } }, (
   a whole `Wishlist` with its items on every span would blow the attribute budget.
 - **`'result'` records the `Ok` value only.** An `Err` is always recorded (see below), so
   it needs no opt-in.
-- **On a class**, `@Traced()` wraps every public method declared on it, with the
-  defaults. A method-level `@Traced()` replaces the class-level one for that method; it
-  doesn't stack. Getters, setters, the constructor and `private` methods are left alone.
-  Nest's lifecycle hooks (`onModuleInit`, `onApplicationShutdown`, …) are skipped too, by
-  name, so boot work doesn't produce traces without a parent.
+- **On a class**, `@Traced()` wraps every method declared on it, with the defaults. A
+  method-level `@Traced()` replaces the class-level one for that method; it doesn't stack.
+  Getters, setters and the constructor are left alone. Nest's lifecycle hooks
+  (`onModuleInit`, `onApplicationShutdown`, …) are skipped too, by name, so boot work
+  doesn't produce traces without a parent.
+- **`@Untraced()` opts a method out of the class-level decorator.** TypeScript's `private`
+  is erased at runtime, so the decorator can't tell a private helper from a public
+  method. Without the marker, every private helper becomes a nested span. Mark the helpers
+  that only add noise. A helper that does real work (a query, a fetch) can stay traced.
 - **Options are value lists, not callbacks.** There is no `params: (args) => …`. A value
   that mustn't be recorded is marked `Sensitive` (ADR-0051) at its source, not filtered at
   each call site.
@@ -78,14 +93,14 @@ Trace.span('structured.strategy', { attributes: { strategy: strategy.name } }, (
 
 The decorator, and `span` (injected or static), look at what the wrapped function returns:
 
-| returns                     | span ends                     | status                                                                       |
-| --------------------------- | ----------------------------- | ---------------------------------------------------------------------------- |
-| `Ok`                        | immediately                   | unset                                                                        |
-| `Err`                       | immediately                   | `ERROR`, with `failure.name`, and a `failure` event carrying the chain       |
-| `AsyncResult`               | when its promise settles      | as `Ok` / `Err`. The caller gets a new `AsyncResult` over the same outcome   |
-| `Promise` of anything else  | when it settles               | unset, or `ERROR` with `recordException` if it rejects                       |
-| anything else               | immediately                   | unset                                                                        |
-| throws                      | immediately                   | `ERROR`, `recordException`, then rethrows unchanged                          |
+| returns                    | span ends                | status                                                                     |
+| -------------------------- | ------------------------ | -------------------------------------------------------------------------- |
+| `Ok`                       | immediately              | unset                                                                      |
+| `Err`                      | immediately              | `ERROR`, with `failure.name`, and a `failure` event carrying the chain     |
+| `AsyncResult`              | when its promise settles | as `Ok` / `Err`. The caller gets a new `AsyncResult` over the same outcome |
+| `Promise` of anything else | when it settles          | unset, or `ERROR` with `recordException` if it rejects                     |
+| anything else              | immediately              | unset                                                                      |
+| throws                     | immediately              | `ERROR`, `recordException`, then rethrows unchanged                        |
 
 - **The failure chain is the one `PinoFailureRenderer` builds** (ADR-0035): the same
   `[{ name, message, metadata }]`, top first, as one JSON string attribute on the

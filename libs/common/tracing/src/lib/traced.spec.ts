@@ -16,6 +16,7 @@ import { Test } from '@nestjs/testing';
 import { Result } from '@wish-list/common-result';
 import { TraceTesting } from './trace-testing.js';
 import { Traced } from './traced.js';
+import { Untraced } from './untraced.js';
 
 const ROLE = 'role';
 
@@ -130,6 +131,15 @@ describe('@Traced()', () => {
       public inner(): string[] {
         return ['w1'];
       }
+
+      public summary(): string {
+        return this.helper().join(',');
+      }
+
+      @Untraced()
+      private helper(): string[] {
+        return ['w1', 'w2'];
+      }
     }
 
     const service = new WishlistService();
@@ -146,6 +156,13 @@ describe('@Traced()', () => {
       service.onModuleInit();
       expect(service.size).toBe(1);
       expect(tracing.spans()).toEqual([]);
+    });
+
+    it('leaves @Untraced() methods alone, still callable through `this`', () => {
+      expect(service.summary()).toBe('w1,w2');
+      expect(tracing.spans().map((s) => s.name)).toEqual([
+        'WishlistService.summary',
+      ]);
     });
 
     it('lets a method-level @Traced() replace the class-level one, without stacking', () => {
