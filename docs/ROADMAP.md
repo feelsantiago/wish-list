@@ -151,13 +151,19 @@ FailureRenderer`, email and auth headers redacted.
      `CMD` and the serve target's `runtimeArgs`; exporters only when an endpoint is set;
      flush on shutdown; `compose.yml` with `grafana/otel-lgtm` and `npm run start:traced`
      (ADR-0049).
-   - 9c. `libs/common/tracing` — `TracingModule`, `Trace` (`note`, `tag`, `span`,
-     `current`, `link`), `@Traced()` with Nest metadata copied, Result-aware endings,
-     shared failure-chain flattening, the logging sink, `/testing` helper; lint bans
-     Nest's `Logger` in `libs/**` (ADR-0050, ADR-0052).
+   - 9c. `libs/common/tracing` (ADR-0050, ADR-0052), split:
+     - 9c.1. `FailureChain` in `@wish-list/common-error`, shared by
+       `PinoFailureRenderer` and the tracing lib.
+     - 9c.2. The note sink in `@wish-list/common-logging`: writes through nestjs-pino's
+       request-bound logger and answers whether a level is enabled.
+     - 9c.3. The lib — `TracingModule`, `Trace` (`note`, `tag`, `current`, `link`),
+       redacted and capped attributes, `/testing` helper.
+     - 9c.4. `Trace.span` and `@Traced()` — Result-aware endings, Nest metadata copied,
+       class-level wrapping, `record`/`params`, `root`/`links`.
+     - 9c.5. Lint bans Nest's `Logger` in `libs/**`, module-boundary tags for the lib;
+       `AccountService` moves to `Trace` so the ban lands green.
    - 9d. Apply — `enduser.id` from the guard, `app.request.id` on the server span,
-     `@Traced()` on services and repositories, `AccountService` moves to `Trace`,
-     health checks untraced.
+     `@Traced()` on services and repositories, health checks untraced.
    - 9e. Grafana Cloud — stack, write-only tokens per environment, `OTEL_*` values in
      Infisical `staging`/`prod` synced to Railway, `service.version` set by the deploy
      job; verify a staging trace end to end.
