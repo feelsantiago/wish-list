@@ -162,8 +162,11 @@ FailureRenderer`, email and auth headers redacted.
        class-level wrapping, `record`/`params`, `root`/`links`.
      - 9c.5. Lint bans Nest's `Logger` in `libs/**`, module-boundary tags for the lib;
        `AccountService` moves to `Trace` so the ban lands green.
-   - 9d. Apply — `enduser.id` from the guard, `app.request.id` on the server span,
-     `@Traced()` on services and repositories, health checks untraced.
+   - 9d. Apply, split:
+     - 9d.1. `app.request.id` and `enduser.id` on the HTTP server span; health checks
+       leave no spans (the ignored request suppresses its children).
+     - 9d.2. `@Traced()` on repositories, rows never recorded.
+     - 9d.3. `@Traced()` on services, `@Untraced()` on noisy helpers.
    - 9e. Grafana Cloud — stack, write-only tokens per environment, `OTEL_*` values in
      Infisical `staging`/`prod` synced to Railway, `service.version` set by the deploy
      job; verify a staging trace end to end.

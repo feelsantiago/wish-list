@@ -177,10 +177,13 @@ Its methods:
   enforced with module-boundary tags.
 - **Must not**: `libs/domain` (ADR-0043 keeps it free of runtime dependencies), `data`
   and `ui` libs.
-- **Spans recorded by the edge**: the `AuthGuard` tags `enduser.id` (the `User` id, never
-  the email or the Firebase uid), and the request id chosen by `HttpLoggingRequest`
-  (ADR-0035) is tagged on the server span as `app.request.id`. A
-  trace can then be found from a Railway log line or a user report.
+- **Spans recorded by the edge**: the HTTP server span carries `enduser.id` (the `User`
+  id, never the Firebase uid) and `app.request.id` (the id chosen by
+  `HttpLoggingRequest`, ADR-0035). A trace can then be found from a Railway log line or
+  a user report. Both are set by the http instrumentation's `applyCustomAttributesOnSpan`
+  hook in `apps/api`'s `Telemetry`, which runs as the server span ends and reads
+  `req.id` (set by pino-http) and `req.user` (set by the `AuthGuard`). A `Trace.tag`
+  inside the guard would land on whichever Nest span is active, not the server span.
 - **Repositories** are `@Traced()` at the class level. That gives database timing that no
   instrumentation provides. Rows are never recorded: `'result'` stays off for
   repositories.

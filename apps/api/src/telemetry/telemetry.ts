@@ -1,4 +1,5 @@
-import type { IncomingMessage } from 'node:http';
+import type { ClientRequest, IncomingMessage } from 'node:http';
+import type { Attributes } from '@opentelemetry/api';
 import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-proto';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-proto';
 import { ExpressInstrumentation } from '@opentelemetry/instrumentation-express';
@@ -90,6 +91,8 @@ export class Telemetry {
         new HttpInstrumentation({
           enabled: false,
           ignoreIncomingRequestHook: (request) => this.isHealthCheck(request),
+          applyCustomAttributesOnSpan: (span, request) =>
+            span.setAttributes(this.edgeAttributes(request)),
         }),
         new ExpressInstrumentation({ enabled: false }),
         new NestInstrumentation({ enabled: false }),
@@ -113,6 +116,25 @@ export class Telemetry {
         new BatchLogRecordProcessor({ exporter: new OTLPLogExporter() }),
       ])
       .otherwise(() => []);
+  }
+
+  /**
+   * Tags the HTTP server span as it ends (ADR-0050): by then pino-http has set
+   * `req.id` (ADR-0035) and the `AuthGuard` has set `req.user`. A trace can be
+   * found from a log line's request id or from a user. Outgoing requests carry
+   * neither, so they get nothing.
+   */
+  private edgeAttributes(request: ClientRequest | IncomingMessage): Attributes {
+    return {
+      ...match<unknown, Attributes>(request)
+        .with({ id: P.string }, ({ id }) => ({ 'app.request.id': id }))
+        .otherwise(() => ({})),
+      ...match<unknown, Attributes>(request)
+        .with({ user: { id: P.string } }, ({ user }) => ({
+          'enduser.id': user.id,
+        }))
+        .otherwise(() => ({})),
+    };
   }
 
   /** Railway polls it constantly; its spans would only burn quota. */

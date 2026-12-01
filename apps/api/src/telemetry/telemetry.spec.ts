@@ -1,4 +1,5 @@
-import type { IncomingMessage } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { Span } from '@opentelemetry/api';
 import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
 import { BatchLogRecordProcessor } from '@opentelemetry/sdk-logs';
 import {
@@ -62,6 +63,41 @@ describe('Telemetry', () => {
       expect(ignored('/api/health')).toBe(true);
       expect(ignored('/api/health?probe=1')).toBe(true);
       expect(ignored('/api/wishlists')).toBe(false);
+    });
+  });
+
+  describe('edge attributes on the server span', () => {
+    const http = Telemetry.fromEnv({})
+      .options()
+      .instrumentations.flat()
+      .find(
+        (instrumentation) => instrumentation instanceof HttpInstrumentation,
+      ) as HttpInstrumentation;
+
+    function tagged(request: object): unknown {
+      const setAttributes = vi.fn();
+      http
+        .getConfig()
+        .applyCustomAttributesOnSpan?.(
+          { setAttributes } as unknown as Span,
+          request as IncomingMessage,
+          {} as ServerResponse,
+        );
+      return setAttributes.mock.calls[0]?.[0];
+    }
+
+    it('tags the request id and the authenticated user', () => {
+      expect(
+        tagged({ id: 'req-1', user: { id: 'u-1', email: 'a@b.test' } }),
+      ).toEqual({ 'app.request.id': 'req-1', 'enduser.id': 'u-1' });
+    });
+
+    it('tags only the request id on a public route', () => {
+      expect(tagged({ id: 'req-1' })).toEqual({ 'app.request.id': 'req-1' });
+    });
+
+    it('tags nothing on an outgoing request', () => {
+      expect(tagged({ method: 'GET' })).toEqual({});
     });
   });
 
