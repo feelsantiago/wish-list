@@ -21,7 +21,7 @@ export interface TracedOptions {
   readonly name?: string;
   /** Labels for the arguments, by position; unlabelled ones record as `app.params.<i>`. */
   readonly params?: readonly string[];
-  /** Defaults to `['params']`. */
+  /** Nothing by default: recording is opted into per method. */
   readonly record?: readonly Recorded[];
   readonly attributes?: Readonly<Record<string, unknown>>;
   readonly root?: boolean;

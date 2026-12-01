@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Traced } from '@wish-list/common-tracing';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { Item } from '@wish-list/domain';
 import type { Id } from '@wish-list/domain';
@@ -23,7 +24,9 @@ import { DatabaseFailure } from '../database-failure/database-failure.js';
 import { DATABASE_CLIENT } from '../client/client.token.js';
 import { items } from './item.schema.js';
 
+/** Rows never go on spans (ADR-0050): keep the default, no `record`. */
 @Injectable()
+@Traced()
 export class ItemRepository
   implements
     Readable<Item>,

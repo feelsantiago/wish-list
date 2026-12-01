@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Traced } from '@wish-list/common-tracing';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { Coupon } from '@wish-list/domain';
 import type { Id } from '@wish-list/domain';
@@ -25,7 +26,9 @@ import { DatabaseFailure } from '../database-failure/database-failure.js';
 import { DATABASE_CLIENT } from '../client/client.token.js';
 import { coupons } from './coupon.schema.js';
 
+/** Rows never go on spans (ADR-0050): keep the default, no `record`. */
 @Injectable()
+@Traced()
 export class CouponRepository
   implements
     ScopedReadable<Coupon, typeof coupons>,

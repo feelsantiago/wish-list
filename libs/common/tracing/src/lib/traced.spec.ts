@@ -44,7 +44,12 @@ describe('@Traced()', () => {
         return `${user.id}@${url}`;
       }
 
-      @Traced({ record: [] })
+      @Traced({ record: ['params'] })
+      public loud(id: string): string {
+        return id;
+      }
+
+      @Traced()
       public quiet(secretish: string): string {
         return secretish;
       }
@@ -56,10 +61,20 @@ describe('@Traced()', () => {
       expect(service.find('i1', 3).unwrapOr('')).toBe('item:i1:3');
       const [span] = tracing.spans();
       expect(span?.name).toBe('ItemService.find');
-      expect(span?.attributes).toEqual({
+    });
+
+    it('records nothing beyond the function name by default', () => {
+      service.quiet('x');
+      expect(tracing.spans()[0]?.attributes).toEqual({
+        'code.function.name': 'ItemService.quiet',
+      });
+    });
+
+    it("records arguments by position with record: ['params']", () => {
+      service.loud('i1');
+      expect(tracing.spans()[0]?.attributes).toEqual({
         'app.params.0': 'i1',
-        'app.params.1': 3,
-        'code.function.name': 'ItemService.find',
+        'code.function.name': 'ItemService.loud',
       });
     });
 
@@ -73,13 +88,6 @@ describe('@Traced()', () => {
         'app.params.1': 'https://shop.test',
         'code.function.name': 'ItemService.create',
         'app.result': 'u1@https://shop.test',
-      });
-    });
-
-    it('records nothing beyond the function name with record: []', () => {
-      service.quiet('x');
-      expect(tracing.spans()[0]?.attributes).toEqual({
-        'code.function.name': 'ItemService.quiet',
       });
     });
 
@@ -107,7 +115,7 @@ describe('@Traced()', () => {
   });
 
   describe('on a class', () => {
-    @Traced({ record: [] })
+    @Traced()
     class WishlistService implements OnModuleInit {
       public initialised = false;
 
@@ -123,7 +131,7 @@ describe('@Traced()', () => {
         return this.inner();
       }
 
-      @Traced({ name: 'wishlist.publish', record: [] })
+      @Traced({ name: 'wishlist.publish' })
       public publish(): void {
         return;
       }
@@ -183,18 +191,18 @@ describe('@Traced()', () => {
       }
     }
 
-    @Traced({ record: [] })
+    @Traced()
     @Controller('items')
     @UseGuards(RoleGuard)
     class ItemsController {
       @Get('below')
       @SetMetadata(ROLE, 'admin')
-      @Traced({ record: [] })
+      @Traced()
       public below(): { ok: true } {
         return { ok: true };
       }
 
-      @Traced({ record: [] })
+      @Traced()
       @Get('above')
       @SetMetadata(ROLE, 'admin')
       public above(): { ok: true } {

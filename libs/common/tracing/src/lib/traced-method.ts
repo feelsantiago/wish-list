@@ -119,7 +119,7 @@ export class TracedMethod {
   }
 
   private records(what: 'params' | 'result'): boolean {
-    return (this.options.record ?? ['params']).includes(what);
+    return (this.options.record ?? []).includes(what);
   }
 
   private recordedResult(): readonly 'result'[] {

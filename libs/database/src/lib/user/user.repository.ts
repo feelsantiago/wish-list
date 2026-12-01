@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Traced, Untraced } from '@wish-list/common-tracing';
 import { eq } from 'drizzle-orm';
 import { User } from '@wish-list/domain';
 import type { Plain, Id } from '@wish-list/domain';
@@ -25,7 +26,9 @@ import { DATABASE_CLIENT } from '../client/client.token.js';
 import { USER_MAPPER } from './user.mapper.js';
 import { users } from './user.schema.js';
 
+/** Rows never go on spans (ADR-0050): keep the default, no `record`. */
 @Injectable()
+@Traced()
 export class UserRepository
   implements
     Readable<User>,
@@ -43,6 +46,7 @@ export class UserRepository
     this.options = { db, table: users, mapper };
   }
 
+  @Untraced()
   public withTransaction(tx: Transaction): UserRepository {
     return new UserRepository(tx, this.mapper);
   }

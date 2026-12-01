@@ -64,7 +64,7 @@ Trace.span(
 | ------------ | ---------------------- | ----------------------------------------------------------------------------------------- |
 | `name`       | `ClassName.methodName` | span name                                                                                 |
 | `params`     | `[]`                   | names for the arguments, by position. An unnamed argument is recorded as `app.params.<i>` |
-| `record`     | `['params']`           | what goes on the span: any of `'params'`, `'result'`                                      |
+| `record`     | `[]`                   | what goes on the span: any of `'params'`, `'result'`                                      |
 | `attributes` | `{}`                   | fixed attributes added to every span of this method                                       |
 
 - **Fixed attributes on every span**: `code.function.name` (`ClassName.methodName`, the
@@ -185,8 +185,8 @@ Its methods:
   `req.id` (set by pino-http) and `req.user` (set by the `AuthGuard`). A `Trace.tag`
   inside the guard would land on whichever Nest span is active, not the server span.
 - **Repositories** are `@Traced()` at the class level. That gives database timing that no
-  instrumentation provides. Rows are never recorded: `'result'` stays off for
-  repositories.
+  instrumentation provides. Rows are never recorded: repositories keep the default
+  `record: []`, so neither the rows they take nor the rows they return land on a span.
 - **Testing**: the lib's `/testing` entry exports a helper that registers an
   `InMemorySpanExporter` for a spec and returns the finished spans.
 
@@ -200,9 +200,11 @@ Its methods:
 - **Static namespace only** (rejected). Works everywhere, but services would reach for a
   global instead of a declared dependency, and specs couldn't swap it through the
   container.
-- **Recording all arguments by default** (rejected). It's "powerful" for free, but a
-  `request` body or an `ActiveUser` would land on every span. Recording is on by default
-  (`record: ['params']`), but values are redacted (ADR-0051) and capped.
+- **Recording arguments by default** (rejected). It's "powerful" for free, but a
+  `request` body, an `ActiveUser` or a whole row would land on every span, and every
+  class-level `@Traced()` so far had to turn it off. Recording is opt-in per method
+  (`record: ['params']`, `['result']`); what is recorded is redacted (ADR-0051) and
+  capped.
 - **A predicate option to pick what is recorded** (rejected). Options here are value lists.
   Secrecy is a property of the value (`Sensitive`), not of each call site.
 - **Decorator plus `Trace`, injected or static like Nest's `Logger`, Result-aware**

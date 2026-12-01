@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Traced } from '@wish-list/common-tracing';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { Reservation } from '@wish-list/domain';
 import type { Plain, Id } from '@wish-list/domain';
@@ -23,7 +24,9 @@ import { DATABASE_CLIENT } from '../client/client.token.js';
 import { RESERVATION_MAPPER } from './reservation.mapper.js';
 import { reservations } from './reservation.schema.js';
 
+/** Rows never go on spans (ADR-0050): keep the default, no `record`. */
 @Injectable()
+@Traced()
 export class ReservationRepository
   implements
     Readable<Reservation>,

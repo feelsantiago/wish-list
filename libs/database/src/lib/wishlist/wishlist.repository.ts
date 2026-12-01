@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Traced } from '@wish-list/common-tracing';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { Wishlist } from '@wish-list/domain';
 import type { Plain, Id } from '@wish-list/domain';
@@ -25,7 +26,9 @@ import { DATABASE_CLIENT } from '../client/client.token.js';
 import { WISHLIST_MAPPER } from './wishlist.mapper.js';
 import { wishlists } from './wishlist.schema.js';
 
+/** Rows never go on spans (ADR-0050): keep the default, no `record`. */
 @Injectable()
+@Traced()
 export class WishlistRepository
   implements
     ScopedReadable<Wishlist, typeof wishlists>,
