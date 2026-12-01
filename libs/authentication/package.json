@@ -23,6 +23,7 @@
     "@nestjs/common": "^11.1.28",
     "@wish-list/common-error": "*",
     "@wish-list/common-result": "*",
+    "@wish-list/common-tracing": "*",
     "@wish-list/domain": "*",
     "jose": "^6.2.17",
     "ts-pattern": "^5.9.0",

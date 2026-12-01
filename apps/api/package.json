@@ -116,6 +116,7 @@
     "@wish-list/common-http": "*",
     "@wish-list/common-logging": "*",
     "@wish-list/common-result": "*",
+    "@wish-list/common-tracing": "*",
     "@wish-list/common-utils": "*",
     "@wish-list/database": "*",
     "@wish-list/domain": "*",

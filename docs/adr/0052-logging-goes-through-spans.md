@@ -107,11 +107,16 @@ sweeper, periodic tasks, and the after-response half of async extraction.
 
 ### Migration
 
-- `AccountService`'s `new Logger(AccountService.name)` becomes an injected `Trace`. It's
-  the only Nest `Logger` in a lib today.
-- **Lint**: `@nestjs/common`'s `Logger` is banned in `libs/**` with
-  `no-restricted-imports`, so the rule doesn't rely on review. Code outside libs
-  (`apps/api`'s `main.ts`) may keep it.
+- `AccountService` and `IdentityVerifier` (`libs/authentication`) were the two Nest
+  `Logger`s in libs. Both inject `Trace` now. The verifier's refusal is one note,
+  `Authentication refused`, with the reason as `auth.refusal`.
+- **Lint**: `@nestjs/common`'s `Logger` and `ConsoleLogger` are banned with
+  `no-restricted-imports`, so the rule doesn't rely on review. The rule sits in the root
+  ESLint config, because each project's flat config spreads it and a `libs/**` glob would
+  resolve against the project's own directory. `apps/api` turns it off in its config:
+  `main.ts` hands Nest's `Logger` to pino.
+- **Module boundaries**: `common-tracing` carries `capability:tracing`, which
+  `type:domain`, `type:data` and `type:ui` may not depend on (ADR-0050).
 
 ## Considered options
 

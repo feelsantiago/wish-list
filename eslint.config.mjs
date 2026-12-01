@@ -20,6 +20,12 @@ export default [
               sourceTag: '*',
               onlyDependOnLibsWithTags: ['*'],
             },
+            // ADR-0050: the domain stays free of runtime deps (ADR-0043);
+            // data and ui libs never trace.
+            ...['type:domain', 'type:data', 'type:ui'].map((sourceTag) => ({
+              sourceTag,
+              notDependOnLibsWithTags: ['capability:tracing'],
+            })),
           ],
         },
       ],
@@ -59,6 +65,21 @@ export default [
           allowExpressions: true,
           allowTypedFunctionExpressions: true,
           allowHigherOrderFunctions: true,
+        },
+      ],
+      // ADR-0052: libs record facts with Trace.note. Apps re-enable it in
+      // their own config (main.ts hands Nest's Logger to pino).
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@nestjs/common',
+              importNames: ['Logger', 'ConsoleLogger'],
+              message:
+                "Libs record facts with Trace.note from '@wish-list/common-tracing' (ADR-0052).",
+            },
+          ],
         },
       ],
     },

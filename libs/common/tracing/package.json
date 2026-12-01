@@ -22,7 +22,8 @@
     "name": "common-tracing",
     "tags": [
       "scope:common",
-      "type:util"
+      "type:util",
+      "capability:tracing"
     ]
   },
   "dependencies": {

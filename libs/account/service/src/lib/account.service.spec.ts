@@ -17,6 +17,7 @@ import {
   makeUser,
 } from '@wish-list/database/testing';
 import type { TestDatabase } from '@wish-list/database/testing';
+import { TracingModule } from '@wish-list/common-tracing';
 import { AccountService } from './account.service.js';
 
 function value<T>(result: Result<T, unknown>): T {
@@ -51,6 +52,7 @@ describe('AccountService.resolve', () => {
     testDb = await createTestDatabase();
     db = testDb.db;
     const moduleRef = await Test.createTestingModule({
+      imports: [TracingModule],
       providers: [...databaseTestingProviders(db), AccountService],
     }).compile();
     service = moduleRef.get(AccountService);

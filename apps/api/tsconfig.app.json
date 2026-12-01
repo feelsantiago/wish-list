@@ -23,7 +23,28 @@
   ],
   "references": [
     {
-      "path": "../../libs/common/config/tsconfig.lib.json"
+      "path": "../../libs/wishlist/service/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/wishlist/data/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/extraction/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/domain/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/database/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/common/utils/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/common/tracing/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/common/result/tsconfig.lib.json"
     },
     {
       "path": "../../libs/common/logging/tsconfig.lib.json"
@@ -32,34 +53,16 @@
       "path": "../../libs/common/http/tsconfig.lib.json"
     },
     {
-      "path": "../../libs/extraction/tsconfig.lib.json"
-    },
-    {
-      "path": "../../libs/database/tsconfig.lib.json"
-    },
-    {
-      "path": "../../libs/common/result/tsconfig.lib.json"
-    },
-    {
       "path": "../../libs/common/error/tsconfig.lib.json"
     },
     {
-      "path": "../../libs/domain/tsconfig.lib.json"
+      "path": "../../libs/common/config/tsconfig.lib.json"
     },
     {
       "path": "../../libs/authentication/tsconfig.lib.json"
     },
     {
       "path": "../../libs/account/service/tsconfig.lib.json"
-    },
-    {
-      "path": "../../libs/wishlist/data/tsconfig.lib.json"
-    },
-    {
-      "path": "../../libs/wishlist/service/tsconfig.lib.json"
-    },
-    {
-      "path": "../../libs/common/utils/tsconfig.lib.json"
     }
   ]
 }

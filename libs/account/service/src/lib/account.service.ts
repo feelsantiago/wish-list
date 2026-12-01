@@ -1,9 +1,10 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { match } from 'ts-pattern';
 import { ServiceFailure } from '@wish-list/common-error/service';
 import { AsyncResult, err, ok } from '@wish-list/common-result';
 import type { Option } from '@wish-list/common-result';
+import { Trace } from '@wish-list/common-tracing';
 import { Category, User } from '@wish-list/domain';
 import type { Identity } from '@wish-list/domain';
 import {
@@ -20,13 +21,12 @@ import type { DatabaseFailure } from '@wish-list/database';
  */
 @Injectable()
 export class AccountService {
-  private readonly logger = new Logger(AccountService.name);
-
   public constructor(
     @Inject(DATABASE_CLIENT) private readonly db: LibSQLDatabase,
     @Inject(UserRepository) private readonly users: UserRepository,
     @Inject(CategoryRepository)
     private readonly categories: CategoryRepository,
+    @Inject(Trace) private readonly trace: Trace,
   ) {}
 
   /**
@@ -109,8 +109,10 @@ export class AccountService {
 
   /** The broker's email already belongs to another local User. Nothing is overwritten. */
   private conflict(identity: Identity): ServiceFailure {
-    this.logger.warn(
-      `Email already belongs to another user (providerId ${identity.providerId})`,
+    this.trace.note(
+      'Email already belongs to another user',
+      { 'user.provider_id': identity.providerId },
+      'warn',
     );
     return ServiceFailure.conflict('Email already belongs to another account');
   }
