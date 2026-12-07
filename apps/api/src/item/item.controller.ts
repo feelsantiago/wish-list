@@ -16,6 +16,7 @@ import type { ItemResponse } from '@wish-list/item-data';
 import { ItemService } from '@wish-list/item-service';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { ItemParamsDto } from './item-params.dto.js';
+import { MoveItemDto } from './move-item.dto.js';
 import { RecategorizeItemDto } from './recategorize-item.dto.js';
 
 /**
@@ -53,6 +54,23 @@ export class ItemController {
       .authorize(user, { item: params.itemId, category: body.category })
       .mapErr((failure): ServiceFailure => failure)
       .andThen((authorized) => this.items.recategorize({ authorized }))
+      .map(Item.plain);
+  }
+
+  /**
+   * Moves the Item to another of the caller's Wishlists. The body's Wishlist is
+   * the target; the current one only proves the Item is the caller's.
+   */
+  @Put(':itemId/wishlist')
+  public move(
+    @CurrentUser() user: ActiveUser,
+    @Param() params: ItemParamsDto,
+    @Body() body: MoveItemDto,
+  ): AsyncResult<ItemResponse, ServiceFailure> {
+    return this.authorizer
+      .authorize(user, { item: params.itemId, wishlist: body.wishlist })
+      .mapErr((failure): ServiceFailure => failure)
+      .andThen((authorized) => this.items.move({ authorized }))
       .map(Item.plain);
   }
 

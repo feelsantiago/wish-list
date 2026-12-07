@@ -209,4 +209,85 @@ describe('ItemController', () => {
       expect(reply.status).toBe(401);
     });
   });
+
+  describe('PUT /items/:itemId/wishlist', () => {
+    function move(token: string, item: string, body: unknown): Promise<Reply> {
+      return api.put(`/items/${item}/wishlist`, Option.some(token), body);
+    }
+
+    function listed(token: string, wishlist: string): Promise<ItemResponse[]> {
+      return api
+        .get(`/wishlists/${wishlist}/items`, Option.some(token))
+        .then((reply) => api.data<ItemResponse[]>(reply));
+    }
+
+    async function itemOn(
+      token: string,
+    ): Promise<{ source: Id; item: ItemResponse }> {
+      const { wishlist, category } = await api.setup(token);
+      const item = api.data<ItemResponse>(
+        await api.createItem(token, wishlist, { url: PRODUCT, category }),
+      );
+      return { source: wishlist, item };
+    }
+
+    it('moves the Item from its Wishlist to the target', async () => {
+      const { source, item } = await itemOn('ida');
+      const target = (await api.setup('ida')).wishlist;
+
+      const reply = await move('ida', item.id, { wishlist: target });
+
+      expect(reply.status).toBe(200);
+      expect(reply.body).toMatchObject({
+        status: 'success',
+        data: { id: item.id, wishlist: target, category: item.category },
+      });
+      expect((await listed('ida', target)).map((i) => i.id)).toEqual([item.id]);
+      expect(await listed('ida', source)).toEqual([]);
+    });
+
+    it("refuses another user's target Wishlist and leaves the Item in place", async () => {
+      const { source, item } = await itemOn('jon');
+      const other = await api.setup('kim');
+
+      const reply = await move('jon', item.id, { wishlist: other.wishlist });
+
+      expect(reply.status).toBe(403);
+      expect((await listed('jon', source)).map((i) => i.id)).toEqual([item.id]);
+      expect(await listed('kim', other.wishlist)).toEqual([]);
+    });
+
+    it("refuses another user's Item", async () => {
+      const { item } = await itemOn('lea');
+      const other = await api.setup('max');
+
+      const reply = await move('max', item.id, { wishlist: other.wishlist });
+
+      expect(reply.status).toBe(403);
+    });
+
+    it('answers 404 for a target Wishlist that does not exist', async () => {
+      const { item } = await itemOn('ned');
+
+      const reply = await move('ned', item.id, { wishlist: Id.generate() });
+
+      expect(reply.status).toBe(404);
+    });
+
+    it('rejects a body without a valid wishlist', async () => {
+      const { item } = await itemOn('ola');
+
+      expect((await move('ola', item.id, {})).status).toBe(400);
+    });
+
+    it('refuses a request without a token', async () => {
+      const reply = await api.put(
+        `/items/${Id.generate()}/wishlist`,
+        Option.none(),
+        { wishlist: Id.generate() },
+      );
+
+      expect(reply.status).toBe(401);
+    });
+  });
 });

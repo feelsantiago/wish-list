@@ -22,3 +22,8 @@ export type DeleteItemInput = {
 export type RecategorizeItemInput = {
   authorized: UserAuthorized<{ item: Item; category: Category }>;
 };
+
+/** `wishlist` is the move's target, authorized directly (ADR-0053). */
+export type MoveItemInput = {
+  authorized: UserAuthorized<{ item: Item; wishlist: Wishlist }>;
+};

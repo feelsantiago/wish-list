@@ -156,6 +156,33 @@ describe('Item.recategorize', () => {
   });
 });
 
+describe('Item.move', () => {
+  it('puts the Item on the Wishlist and bumps updatedAt', () => {
+    const pending = { ...pendingItem(), updatedAt: new Date(0) };
+    const wishlist = Id.generate();
+
+    const moved = Item.move(pending, wishlist);
+
+    expect(moved.wishlist).toBe(wishlist);
+    expect(moved.updatedAt.getTime()).toBeGreaterThan(0);
+    expect({
+      ...moved,
+      wishlist: pending.wishlist,
+      updatedAt: pending.updatedAt,
+    }).toEqual(pending);
+  });
+
+  it('keeps the Extraction Status variant', () => {
+    const moved = Item.move(
+      Item.failed(pendingItem(), 'timeout'),
+      Id.generate(),
+    );
+
+    expectTypeOf(moved).toEqualTypeOf<FailedExtractionItem>();
+    expect(moved.reason).toBe('timeout');
+  });
+});
+
 describe('Item type guards', () => {
   it('isPending/isExtracted/isFailed narrow correctly', () => {
     const pending = pendingItem();

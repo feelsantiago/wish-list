@@ -146,6 +146,11 @@ export namespace Item {
     return { ...item, category, updatedAt: new Date() };
   }
 
+  /** Same Item, same Extraction Status, now on another Wishlist. */
+  export function move<T extends Item>(item: T, wishlist: Id): T {
+    return { ...item, wishlist, updatedAt: new Date() };
+  }
+
   export function isPending(item: Item): item is PendingItem {
     return item._tag === 'pending';
   }

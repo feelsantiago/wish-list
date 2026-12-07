@@ -1,6 +1,7 @@
 import { Id, Url } from '@wish-list/domain';
 import { CreateItemRequest } from './create-item-request.js';
 import { ItemParams } from './item-params.js';
+import { MoveItemRequest } from './move-item-request.js';
 import { RecategorizeItemRequest } from './recategorize-item-request.js';
 import { WishlistItemsParams } from './wishlist-items-params.js';
 
@@ -77,5 +78,20 @@ describe('RecategorizeItemRequest', () => {
 
   it('requires the category', () => {
     expect(RecategorizeItemRequest.safeParse({}).success).toBe(false);
+  });
+});
+
+describe('MoveItemRequest', () => {
+  it.each([CATEGORY, 'not-a-uuid', ''])(
+    'agrees with Id.$ on %j',
+    (wishlist) => {
+      expect(MoveItemRequest.safeParse({ wishlist }).success).toBe(
+        Id.$.safeParse(wishlist).success,
+      );
+    },
+  );
+
+  it('requires the wishlist', () => {
+    expect(MoveItemRequest.safeParse({}).success).toBe(false);
   });
 });

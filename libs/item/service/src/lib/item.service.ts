@@ -15,6 +15,7 @@ import type {
   CreateItemInput,
   DeleteItemInput,
   ListItemsInput,
+  MoveItemInput,
   RecategorizeItemInput,
 } from './item.service.types.js';
 
@@ -59,6 +60,13 @@ export class ItemService {
     const { item, category } = input.authorized;
     return this.items
       .update(Item.recategorize(item, category.id))
+      .mapErr((error) => ServiceFailure.unexpected(error));
+  }
+
+  public move(input: MoveItemInput): AsyncResult<Item, ServiceFailure> {
+    const { item, wishlist } = input.authorized;
+    return this.items
+      .update(Item.move(item, wishlist.id))
       .mapErr((error) => ServiceFailure.unexpected(error));
   }
 

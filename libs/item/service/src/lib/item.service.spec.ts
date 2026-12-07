@@ -23,6 +23,7 @@ import type {
   CreateItemInput,
   DeleteItemInput,
   ListItemsInput,
+  MoveItemInput,
   RecategorizeItemInput,
 } from './item.service.types.js';
 
@@ -323,6 +324,53 @@ describe('ItemService', () => {
 
       const failure = await buildService(stubs)
         .recategorize(recategorizeInput())
+        .match({ ok: () => undefined, err: (f) => f });
+
+      expect(failure?.name).toBe('unexpected');
+    });
+  });
+
+  describe('move', () => {
+    const TARGET = Id.generate();
+
+    function moveInput(): MoveItemInput {
+      const item = Item.create({
+        wishlist: WISHLIST,
+        vendor: Id.generate(),
+        category: CATEGORY,
+        url: Url.from(URL),
+      });
+      const target = { ...wishlistFixture(USER), id: TARGET };
+      const authorized = new Authorization(userFixture(USER))
+        .authorize({
+          item: Transitive.through(item, { wishlist: wishlistFixture(USER) }),
+          wishlist: target,
+        })
+        .unwrapOr(undefined as never);
+      return { authorized };
+    }
+
+    it('updates the Item onto the target Wishlist', async () => {
+      const stubs = buildStubs();
+      const input = moveInput();
+
+      const item = await buildService(stubs)
+        .move(input)
+        .match({ ok: (value) => value, err: () => undefined });
+
+      expect(item?.id).toBe(input.authorized.item.id);
+      expect(item?.wishlist).toBe(TARGET);
+      expect(stubs.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('wraps a repository failure as unexpected', async () => {
+      const stubs = buildStubs();
+      stubs.update.mockReturnValue(
+        AsyncResult.fromResult(err(Failure.create('query', 'boom'))),
+      );
+
+      const failure = await buildService(stubs)
+        .move(moveInput())
         .match({ ok: () => undefined, err: (f) => f });
 
       expect(failure?.name).toBe('unexpected');
