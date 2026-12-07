@@ -19,6 +19,7 @@ through its Wishlist, so it loads both rows and wraps the Item before it calls
 type Transitive<E> = {
   readonly entity: E;
   readonly key: string; // the link field on E, e.g. 'wishlist'
+  readonly link: Id; // entity[key], read once by `through`
   readonly owner: UserOwned;
 };
 
@@ -90,10 +91,11 @@ and the request never states it.
 
 ## Consequences
 
-- **A broken link fails closed.** If `item.wishlist !== owner.id`, the member is reported
-  as foreign (`forbidden`, by key and id) like any member the actor does not own. The
-  registry cannot produce such a pair, so it only shows up when a `Transitive` is built by
-  hand. The domain still refuses it rather than trusting the caller.
+- **A broken link fails closed.** `through` reads `entity[key]` into `link` once. If
+  `link !== owner.id`, the member is reported as foreign (`forbidden`, by key and id) like
+  any member the actor does not own. The registry cannot produce such a pair, so it only
+  shows up when a `Transitive` is built by hand. The domain still refuses it rather than
+  trusting the caller.
 - **The intermediate owner does not reach the service.** The bundle holds `item: Item`,
   not the Wishlist that proved it. A service that needs the Wishlist names it as its own
   member (`{ item, wishlist }` for a move). In that case it is the move's target,
