@@ -99,8 +99,9 @@ and the request never states it.
   member (`{ item, wishlist }` for a move). In that case it is the move's target,
   authorized directly, and not the Item's current Wishlist.
 - **One level of indirection only.** The owner must be `UserOwned` itself, not another
-  `Transitive`. Item → Wishlist is the only transitive path in the glossary. A chain
-  would need its own ADR.
+  `Transitive`. Item → Wishlist is the only transitive path the Free tier needs. The Pro
+  entities have their own: `CouponRule` through its `Coupon`, and `TrackedItem` through
+  its `Item`, which is a chain of two. They get their own ADR when Pro ships (ADR-0054).
 - **`authorize` returns a fresh object, not `data`.** Unwrapping transitive members means
   the bundle is rebuilt. Each member is still the same reference as the entity passed
   in, so the existing "readable and unchanged" test keeps holding per member.
