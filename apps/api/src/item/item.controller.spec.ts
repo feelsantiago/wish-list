@@ -140,6 +140,16 @@ describe('ItemController', () => {
     await testDb.close();
   });
 
+  async function get(path: string, token: Option<string>): Promise<Reply> {
+    const res = await fetch(`${base}${path}`, {
+      headers: token.match({
+        some: (t) => ({ authorization: `Bearer ${t}` }),
+        none: (): Record<string, string> => ({}),
+      }),
+    });
+    return { status: res.status, body: await res.json() };
+  }
+
   async function post(
     path: string,
     token: Option<string>,
@@ -272,6 +282,70 @@ describe('ItemController', () => {
         `/wishlists/${Id.generate()}/items`,
         Option.none(),
         { url: PRODUCT, category: Id.generate() },
+      );
+
+      expect(reply.status).toBe(401);
+    });
+  });
+
+  describe('GET /wishlists/:wishlistId/items', () => {
+    function list(token: string, wishlist: string): Promise<Reply> {
+      return get(`/wishlists/${wishlist}/items`, Option.some(token));
+    }
+
+    it('lists the Items on that Wishlist only', async () => {
+      const { wishlist, category } = await setup('ivan');
+      const other = await setup('ivan');
+      const first = data<ItemResponse>(
+        await create('ivan', wishlist, { url: PRODUCT, category }),
+      );
+      const second = data<ItemResponse>(
+        await create('ivan', wishlist, { url: PRODUCT, category }),
+      );
+      await create('ivan', other.wishlist, { url: PRODUCT, category });
+
+      const reply = await list('ivan', wishlist);
+
+      expect(reply.status).toBe(200);
+      expect(reply.body).toMatchObject({ status: 'success' });
+      expect(data<ItemResponse[]>(reply)).toHaveLength(2);
+      expect(data<ItemResponse[]>(reply)).toEqual(
+        expect.arrayContaining([first, second]),
+      );
+    });
+
+    it('returns an empty list for a Wishlist with no Items', async () => {
+      const { wishlist } = await setup('judy');
+
+      expect((await list('judy', wishlist)).body).toEqual({
+        status: 'success',
+        data: [],
+      });
+    });
+
+    it("refuses another user's Wishlist", async () => {
+      const { wishlist } = await setup('mallory');
+      await setup('niaj');
+
+      expect((await list('niaj', wishlist)).status).toBe(403);
+    });
+
+    it('answers 404 for a Wishlist that does not exist', async () => {
+      await setup('olivia');
+
+      expect((await list('olivia', Id.generate())).status).toBe(404);
+    });
+
+    it('rejects a malformed wishlist id', async () => {
+      await setup('peggy');
+
+      expect((await list('peggy', 'not-a-uuid')).status).toBe(400);
+    });
+
+    it('refuses a request without a token', async () => {
+      const reply = await get(
+        `/wishlists/${Id.generate()}/items`,
+        Option.none(),
       );
 
       expect(reply.status).toBe(401);

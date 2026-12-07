@@ -1,7 +1,8 @@
-import { Body, Controller, Inject, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Inject, Param, Post } from '@nestjs/common';
 import { EntityAuthorizer } from '@wish-list/authorization';
 import type { ServiceFailure } from '@wish-list/common-error/service';
 import type { AsyncResult } from '@wish-list/common-result';
+import { Each } from '@wish-list/common-utils';
 import { Item } from '@wish-list/domain';
 import type { ActiveUser } from '@wish-list/domain';
 import type { ItemResponse } from '@wish-list/item-data';
@@ -32,5 +33,17 @@ export class ItemController {
       .mapErr((failure): ServiceFailure => failure)
       .andThen((authorized) => this.items.create({ authorized, url: body.url }))
       .map(Item.plain);
+  }
+
+  @Get()
+  public list(
+    @CurrentUser() user: ActiveUser,
+    @Param() params: WishlistItemsParamsDto,
+  ): AsyncResult<ItemResponse[], ServiceFailure> {
+    return this.authorizer
+      .authorize(user, { wishlist: params.wishlistId })
+      .mapErr((failure): ServiceFailure => failure)
+      .andThen((authorized) => this.items.list({ authorized }))
+      .map(Each.map(Item.plain));
   }
 }

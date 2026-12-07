@@ -9,3 +9,7 @@ export type CreateItemInput = {
   authorized: UserAuthorized<{ wishlist: Wishlist; category: Category }>;
   url: Url;
 };
+
+export type ListItemsInput = {
+  authorized: UserAuthorized<{ wishlist: Wishlist }>;
+};

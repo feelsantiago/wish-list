@@ -7,16 +7,18 @@ import {
   Category,
   Extraction,
   Id,
+  Item,
   User,
   Url,
   Wishlist,
 } from '@wish-list/domain';
 import type { ExtractionReason, SucceededExtraction } from '@wish-list/domain';
+import { ItemScope } from '@wish-list/database';
 import type { ItemRepository } from '@wish-list/database';
 import type { Extractor } from '@wish-list/extraction';
 import { ExtractionFailure } from '@wish-list/extraction';
 import { ItemService } from './item.service.js';
-import type { CreateItemInput } from './item.service.types.js';
+import type { CreateItemInput, ListItemsInput } from './item.service.types.js';
 
 const USER = Id.generate();
 const WISHLIST = Id.generate();
@@ -75,11 +77,13 @@ function failedExtraction(reason: ExtractionReason): Extraction {
 
 interface Stubs {
   readonly insert: ReturnType<typeof vi.fn>;
+  readonly all: ReturnType<typeof vi.fn>;
   readonly extract: ReturnType<typeof vi.fn>;
 }
 
 function buildStubs(): Stubs {
   return {
+    all: vi.fn(() => AsyncResult.fromResult(ok([]))),
     insert: vi.fn(
       (item) => AsyncResult.fromResult(ok(item)) as AsyncResult<never, never>,
     ),
@@ -91,7 +95,7 @@ function buildStubs(): Stubs {
 
 function buildService(stubs: Stubs): ItemService {
   return new ItemService(
-    { insert: stubs.insert } as unknown as ItemRepository,
+    { insert: stubs.insert, all: stubs.all } as unknown as ItemRepository,
     { extract: stubs.extract } as unknown as Extractor,
   );
 }
@@ -179,6 +183,50 @@ describe('ItemService', () => {
         expect(item.reason).toBe('llm-failed');
       }
       expect(stubs.insert).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('list', () => {
+    function listInput(): ListItemsInput {
+      const authorized = new Authorization(userFixture(USER))
+        .authorize({ wishlist: wishlistFixture(USER) })
+        .unwrapOr(undefined as never);
+      return { authorized };
+    }
+
+    it('lists the Items scoped to the authorized Wishlist', async () => {
+      const stubs = buildStubs();
+      const items = [
+        Item.create({
+          wishlist: WISHLIST,
+          vendor: Id.generate(),
+          category: CATEGORY,
+          url: Url.from(URL),
+        }),
+      ];
+      stubs.all.mockReturnValue(AsyncResult.fromResult(ok(items)));
+      const service = buildService(stubs);
+
+      const listed = await service
+        .list(listInput())
+        .match({ ok: (value) => value, err: () => undefined });
+
+      expect(listed).toBe(items);
+      expect(stubs.all).toHaveBeenCalledWith(ItemScope.wishlist(WISHLIST));
+    });
+
+    it('wraps a repository failure as unexpected', async () => {
+      const stubs = buildStubs();
+      stubs.all.mockReturnValue(
+        AsyncResult.fromResult(err(Failure.create('query', 'boom'))),
+      );
+      const service = buildService(stubs);
+
+      const failure = await service
+        .list(listInput())
+        .match({ ok: () => undefined, err: (f) => f });
+
+      expect(failure?.name).toBe('unexpected');
     });
   });
 });

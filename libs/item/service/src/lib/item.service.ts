@@ -8,10 +8,10 @@ import type {
   FailedExtractionItem,
   Id,
 } from '@wish-list/domain';
-import { ItemRepository } from '@wish-list/database';
+import { ItemRepository, ItemScope } from '@wish-list/database';
 import { Extractor } from '@wish-list/extraction';
 import { ServiceFailure } from '@wish-list/common-error/service';
-import type { CreateItemInput } from './item.service.types.js';
+import type { CreateItemInput, ListItemsInput } from './item.service.types.js';
 
 @Injectable()
 @Traced()
@@ -39,6 +39,13 @@ export class ItemService {
         ).toPromise();
       }),
     );
+  }
+
+  /** Every Item on the authorized Wishlist, in no particular order. */
+  public list(input: ListItemsInput): AsyncResult<Item[], ServiceFailure> {
+    return this.items
+      .all(ItemScope.wishlist(input.authorized.wishlist.id))
+      .mapErr((error) => ServiceFailure.unexpected(error));
   }
 
   @Untraced()
