@@ -15,6 +15,7 @@ import type {
   CreateItemInput,
   DeleteItemInput,
   ListItemsInput,
+  RecategorizeItemInput,
 } from './item.service.types.js';
 
 @Injectable()
@@ -49,6 +50,15 @@ export class ItemService {
   public list(input: ListItemsInput): AsyncResult<Item[], ServiceFailure> {
     return this.items
       .all(ItemScope.wishlist(input.authorized.wishlist.id))
+      .mapErr((error) => ServiceFailure.unexpected(error));
+  }
+
+  public recategorize(
+    input: RecategorizeItemInput,
+  ): AsyncResult<Item, ServiceFailure> {
+    const { item, category } = input.authorized;
+    return this.items
+      .update(Item.recategorize(item, category.id))
       .mapErr((error) => ServiceFailure.unexpected(error));
   }
 

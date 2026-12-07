@@ -18,3 +18,7 @@ export type ListItemsInput = {
 export type DeleteItemInput = {
   authorized: UserAuthorized<{ item: Item }>;
 };
+
+export type RecategorizeItemInput = {
+  authorized: UserAuthorized<{ item: Item; category: Category }>;
+};

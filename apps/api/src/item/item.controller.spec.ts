@@ -116,4 +116,97 @@ describe('ItemController', () => {
       ).toBe(401);
     });
   });
+
+  describe('PUT /items/:itemId/category', () => {
+    function recategorize(
+      token: string,
+      item: string,
+      body: unknown,
+    ): Promise<Reply> {
+      return api.put(`/items/${item}/category`, Option.some(token), body);
+    }
+
+    async function itemOf(
+      token: string,
+    ): Promise<{ user: Id; item: ItemResponse }> {
+      const { user, wishlist, category } = await api.setup(token);
+      const item = api.data<ItemResponse>(
+        await api.createItem(token, wishlist, { url: PRODUCT, category }),
+      );
+      return { user, item };
+    }
+
+    it('files the Item under the new Category and returns it', async () => {
+      const { user, item } = await itemOf('bea');
+      const category = await api.addCategory(user);
+
+      const reply = await recategorize('bea', item.id, { category });
+
+      expect(reply.status).toBe(200);
+      expect(reply.body).toMatchObject({
+        status: 'success',
+        data: { id: item.id, category, url: item.url, status: item.status },
+      });
+      expect(
+        api.data<ItemResponse>(
+          await api.get(`/items/${item.id}`, Option.some('bea')),
+        ).category,
+      ).toBe(category);
+    });
+
+    it("refuses another user's Category and leaves the Item as it was", async () => {
+      const { item } = await itemOf('cal');
+      const other = await api.setup('dee');
+
+      const reply = await recategorize('cal', item.id, {
+        category: other.category,
+      });
+
+      expect(reply.status).toBe(403);
+      expect(
+        api.data<ItemResponse>(
+          await api.get(`/items/${item.id}`, Option.some('cal')),
+        ).category,
+      ).toBe(item.category);
+    });
+
+    it("refuses another user's Item", async () => {
+      const { item } = await itemOf('eve');
+      const other = await api.setup('fay');
+
+      const reply = await recategorize('fay', item.id, {
+        category: other.category,
+      });
+
+      expect(reply.status).toBe(403);
+    });
+
+    it('answers 404 for a Category that does not exist', async () => {
+      const { item } = await itemOf('gus');
+
+      const reply = await recategorize('gus', item.id, {
+        category: Id.generate(),
+      });
+
+      expect(reply.status).toBe(404);
+    });
+
+    it('rejects a body without a valid category', async () => {
+      const { item } = await itemOf('hal');
+
+      const reply = await recategorize('hal', item.id, { category: 'x' });
+
+      expect(reply.status).toBe(400);
+    });
+
+    it('refuses a request without a token', async () => {
+      const reply = await api.put(
+        `/items/${Id.generate()}/category`,
+        Option.none(),
+        { category: Id.generate() },
+      );
+
+      expect(reply.status).toBe(401);
+    });
+  });
 });

@@ -141,6 +141,11 @@ export namespace Item {
       }));
   }
 
+  /** Same Item, same Extraction Status, filed under another Category. */
+  export function recategorize<T extends Item>(item: T, category: Id): T {
+    return { ...item, category, updatedAt: new Date() };
+  }
+
   export function isPending(item: Item): item is PendingItem {
     return item._tag === 'pending';
   }

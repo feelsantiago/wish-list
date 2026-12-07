@@ -1,6 +1,7 @@
 import { Id, Url } from '@wish-list/domain';
 import { CreateItemRequest } from './create-item-request.js';
 import { ItemParams } from './item-params.js';
+import { RecategorizeItemRequest } from './recategorize-item-request.js';
 import { WishlistItemsParams } from './wishlist-items-params.js';
 
 const CATEGORY = '00000000-0000-4000-8000-000000000000';
@@ -61,5 +62,20 @@ describe('ItemParams', () => {
   it('accepts a uuid and refuses anything else', () => {
     expect(ItemParams.safeParse({ itemId: CATEGORY }).success).toBe(true);
     expect(ItemParams.safeParse({ itemId: '42' }).success).toBe(false);
+  });
+});
+
+describe('RecategorizeItemRequest', () => {
+  it.each([CATEGORY, 'not-a-uuid', ''])(
+    'agrees with Id.$ on %j',
+    (category) => {
+      expect(RecategorizeItemRequest.safeParse({ category }).success).toBe(
+        Id.$.safeParse(category).success,
+      );
+    },
+  );
+
+  it('requires the category', () => {
+    expect(RecategorizeItemRequest.safeParse({}).success).toBe(false);
   });
 });

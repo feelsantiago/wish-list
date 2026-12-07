@@ -23,6 +23,7 @@ import type {
   CreateItemInput,
   DeleteItemInput,
   ListItemsInput,
+  RecategorizeItemInput,
 } from './item.service.types.js';
 
 const USER = Id.generate();
@@ -84,6 +85,7 @@ interface Stubs {
   readonly insert: ReturnType<typeof vi.fn>;
   readonly all: ReturnType<typeof vi.fn>;
   readonly delete: ReturnType<typeof vi.fn>;
+  readonly update: ReturnType<typeof vi.fn>;
   readonly extract: ReturnType<typeof vi.fn>;
 }
 
@@ -91,6 +93,7 @@ function buildStubs(): Stubs {
   return {
     all: vi.fn(() => AsyncResult.fromResult(ok([]))),
     delete: vi.fn(() => AsyncResult.fromResult(ok(undefined))),
+    update: vi.fn((item) => AsyncResult.fromResult(ok(item))),
     insert: vi.fn(
       (item) => AsyncResult.fromResult(ok(item)) as AsyncResult<never, never>,
     ),
@@ -106,6 +109,7 @@ function buildService(stubs: Stubs): ItemService {
       insert: stubs.insert,
       all: stubs.all,
       delete: stubs.delete,
+      update: stubs.update,
     } as unknown as ItemRepository,
     { extract: stubs.extract } as unknown as Extractor,
   );
@@ -275,6 +279,50 @@ describe('ItemService', () => {
 
       const failure = await buildService(stubs)
         .delete(deleteInput())
+        .match({ ok: () => undefined, err: (f) => f });
+
+      expect(failure?.name).toBe('unexpected');
+    });
+  });
+
+  describe('recategorize', () => {
+    function recategorizeInput(): RecategorizeItemInput {
+      const item = Item.create({
+        wishlist: WISHLIST,
+        vendor: Id.generate(),
+        category: Id.generate(),
+        url: Url.from(URL),
+      });
+      const authorized = new Authorization(userFixture(USER))
+        .authorize({
+          item: Transitive.through(item, { wishlist: wishlistFixture(USER) }),
+          category: categoryFixture(USER),
+        })
+        .unwrapOr(undefined as never);
+      return { authorized };
+    }
+
+    it('updates the Item with the authorized Category', async () => {
+      const stubs = buildStubs();
+      const input = recategorizeInput();
+
+      const item = await buildService(stubs)
+        .recategorize(input)
+        .match({ ok: (value) => value, err: () => undefined });
+
+      expect(item?.id).toBe(input.authorized.item.id);
+      expect(item?.category).toBe(CATEGORY);
+      expect(stubs.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('wraps a repository failure as unexpected', async () => {
+      const stubs = buildStubs();
+      stubs.update.mockReturnValue(
+        AsyncResult.fromResult(err(Failure.create('query', 'boom'))),
+      );
+
+      const failure = await buildService(stubs)
+        .recategorize(recategorizeInput())
         .match({ ok: () => undefined, err: (f) => f });
 
       expect(failure?.name).toBe('unexpected');

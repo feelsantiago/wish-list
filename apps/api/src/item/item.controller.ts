@@ -1,4 +1,12 @@
-import { Controller, Delete, Get, Inject, Param } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Inject,
+  Param,
+  Put,
+} from '@nestjs/common';
 import { EntityAuthorizer } from '@wish-list/authorization';
 import type { ServiceFailure } from '@wish-list/common-error/service';
 import type { AsyncResult } from '@wish-list/common-result';
@@ -8,6 +16,7 @@ import type { ItemResponse } from '@wish-list/item-data';
 import { ItemService } from '@wish-list/item-service';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { ItemParamsDto } from './item-params.dto.js';
+import { RecategorizeItemDto } from './recategorize-item.dto.js';
 
 /**
  * Actions on a single Item, addressed by its id alone: the Item is loaded
@@ -31,6 +40,20 @@ export class ItemController {
       .authorize(user, { item: params.itemId })
       .mapErr((failure): ServiceFailure => failure)
       .map((authorized) => Item.plain(authorized.item));
+  }
+
+  /** Files the Item under another of the caller's Categories. */
+  @Put(':itemId/category')
+  public recategorize(
+    @CurrentUser() user: ActiveUser,
+    @Param() params: ItemParamsDto,
+    @Body() body: RecategorizeItemDto,
+  ): AsyncResult<ItemResponse, ServiceFailure> {
+    return this.authorizer
+      .authorize(user, { item: params.itemId, category: body.category })
+      .mapErr((failure): ServiceFailure => failure)
+      .andThen((authorized) => this.items.recategorize({ authorized }))
+      .map(Item.plain);
   }
 
   /** 200 with `data: null`; the envelope never answers 204. */

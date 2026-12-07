@@ -129,6 +129,33 @@ describe('Item.correct', () => {
   });
 });
 
+describe('Item.recategorize', () => {
+  it('moves the Item to the Category and bumps updatedAt', () => {
+    const pending = { ...pendingItem(), updatedAt: new Date(0) };
+    const category = Id.generate();
+
+    const moved = Item.recategorize(pending, category);
+
+    expect(moved.category).toBe(category);
+    expect(moved.updatedAt.getTime()).toBeGreaterThan(0);
+    expect({
+      ...moved,
+      category: pending.category,
+      updatedAt: pending.updatedAt,
+    }).toEqual(pending);
+  });
+
+  it('keeps the Extraction Status variant', () => {
+    const failed = Item.failed(pendingItem(), 'timeout');
+
+    const moved = Item.recategorize(failed, Id.generate());
+
+    expectTypeOf(moved).toEqualTypeOf<FailedExtractionItem>();
+    expect(moved._tag).toBe('failed');
+    expect(moved.reason).toBe('timeout');
+  });
+});
+
 describe('Item type guards', () => {
   it('isPending/isExtracted/isFailed narrow correctly', () => {
     const pending = pendingItem();

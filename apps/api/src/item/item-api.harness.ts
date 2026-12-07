@@ -17,6 +17,7 @@ import {
 import {
   createTestDatabase,
   databaseTestingProviders,
+  makeCategory,
   makeVendor,
 } from '@wish-list/database/testing';
 import type { TestDatabase } from '@wish-list/database/testing';
@@ -180,19 +181,45 @@ export class ItemApiHarness {
     return { status: res.status, body: await res.json() };
   }
 
+  public async put(
+    path: string,
+    token: Option<string>,
+    body: unknown,
+  ): Promise<Reply> {
+    const res = await fetch(`${this.base}${path}`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', ...this.headers(token) },
+      body: JSON.stringify(body),
+    });
+    return { status: res.status, body: await res.json() };
+  }
+
+  /** A Custom Category for `user`, inserted straight into the database. */
+  public async addCategory(user: Id): Promise<Id> {
+    const category = makeCategory(user);
+    await this.categories.insert(category).unwrapOr(category);
+    return category.id;
+  }
+
   public data<T>(reply: Reply): T {
     return (reply.body as { data: T }).data;
   }
 
-  /** A fresh Wishlist for `token`, and that caller's Unsorted Category. */
-  public async setup(token: string): Promise<{ wishlist: Id; category: Id }> {
+  /** A fresh Wishlist for `token`, the caller's id, and their Unsorted Category. */
+  public async setup(
+    token: string,
+  ): Promise<{ user: Id; wishlist: Id; category: Id }> {
     const wishlist = this.data<WishlistResponse>(
       await this.post('/wishlists', Option.some(token), { name: 'Birthday' }),
     );
     const owned = await this.categories
       .all(QueryScope.user(Id.from(wishlist.user)))
       .unwrapOr([]);
-    return { wishlist: Id.from(wishlist.id), category: owned[0].id };
+    return {
+      user: Id.from(wishlist.user),
+      wishlist: Id.from(wishlist.id),
+      category: owned[0].id,
+    };
   }
 
   public createItem(

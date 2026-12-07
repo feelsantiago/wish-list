@@ -1,4 +1,5 @@
 export { CreateItemRequest } from './lib/create-item-request.js';
+export { RecategorizeItemRequest } from './lib/recategorize-item-request.js';
 export { ItemParams } from './lib/item-params.js';
 export { WishlistItemsParams } from './lib/wishlist-items-params.js';
 export type { ItemResponse } from './lib/item-response.js';
