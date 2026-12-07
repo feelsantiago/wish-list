@@ -15,6 +15,7 @@ import type {
   CreateItemInput,
   DeleteItemInput,
   ListItemsInput,
+  MarkItemInput,
   MoveItemInput,
   RecategorizeItemInput,
 } from './item.service.types.js';
@@ -67,6 +68,18 @@ export class ItemService {
     const { item, wishlist } = input.authorized;
     return this.items
       .update(Item.move(item, wishlist.id))
+      .mapErr((error) => ServiceFailure.unexpected(error));
+  }
+
+  /** Sets the Item's Status; marking it with the Status it has is harmless. */
+  public mark(input: MarkItemInput): AsyncResult<Item, ServiceFailure> {
+    const { item } = input.authorized;
+    const marked = match(input.status)
+      .with('fulfilled', (): Item => Item.fulfill(item))
+      .with('wanted', (): Item => Item.want(item))
+      .exhaustive();
+    return this.items
+      .update(marked)
       .mapErr((error) => ServiceFailure.unexpected(error));
   }
 

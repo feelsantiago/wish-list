@@ -42,6 +42,11 @@ export type WantedItem = Item & { readonly status: 'wanted' };
 export type FulfilledItem = Item & { readonly status: 'fulfilled' };
 
 export namespace Item {
+  /** The fields a client sets directly on an Item (ADR-0043). */
+  export const $ = z.object({
+    status: z.enum(['wanted', 'fulfilled']),
+  });
+
   const extractionData$ = z.object({
     name: z.string().min(1),
   });
@@ -149,6 +154,16 @@ export namespace Item {
   /** Same Item, same Extraction Status, now on another Wishlist. */
   export function move<T extends Item>(item: T, wishlist: Id): T {
     return { ...item, wishlist, updatedAt: new Date() };
+  }
+
+  /** The owner has acquired it: a stored state, never a deletion. */
+  export function fulfill(item: Item): FulfilledItem {
+    return { ...item, status: 'fulfilled', updatedAt: new Date() };
+  }
+
+  /** Back on the list. */
+  export function want(item: Item): WantedItem {
+    return { ...item, status: 'wanted', updatedAt: new Date() };
   }
 
   export function isPending(item: Item): item is PendingItem {

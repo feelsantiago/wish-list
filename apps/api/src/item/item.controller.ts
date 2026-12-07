@@ -16,6 +16,7 @@ import type { ItemResponse } from '@wish-list/item-data';
 import { ItemService } from '@wish-list/item-service';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { ItemParamsDto } from './item-params.dto.js';
+import { MarkItemDto } from './mark-item.dto.js';
 import { MoveItemDto } from './move-item.dto.js';
 import { RecategorizeItemDto } from './recategorize-item.dto.js';
 
@@ -71,6 +72,22 @@ export class ItemController {
       .authorize(user, { item: params.itemId, wishlist: body.wishlist })
       .mapErr((failure): ServiceFailure => failure)
       .andThen((authorized) => this.items.move({ authorized }))
+      .map(Item.plain);
+  }
+
+  /** Wanted or Fulfilled; sending the current Status is harmless. */
+  @Put(':itemId/status')
+  public mark(
+    @CurrentUser() user: ActiveUser,
+    @Param() params: ItemParamsDto,
+    @Body() body: MarkItemDto,
+  ): AsyncResult<ItemResponse, ServiceFailure> {
+    return this.authorizer
+      .authorize(user, { item: params.itemId })
+      .mapErr((failure): ServiceFailure => failure)
+      .andThen((authorized) =>
+        this.items.mark({ authorized, status: body.status }),
+      )
       .map(Item.plain);
   }
 

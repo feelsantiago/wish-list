@@ -1,6 +1,7 @@
-import { Id, Url } from '@wish-list/domain';
+import { Id, Item, Url } from '@wish-list/domain';
 import { CreateItemRequest } from './create-item-request.js';
 import { ItemParams } from './item-params.js';
+import { MarkItemRequest } from './mark-item-request.js';
 import { MoveItemRequest } from './move-item-request.js';
 import { RecategorizeItemRequest } from './recategorize-item-request.js';
 import { WishlistItemsParams } from './wishlist-items-params.js';
@@ -93,5 +94,18 @@ describe('MoveItemRequest', () => {
 
   it('requires the wishlist', () => {
     expect(MoveItemRequest.safeParse({}).success).toBe(false);
+  });
+});
+
+describe('MarkItemRequest', () => {
+  it.each([
+    { status: 'wanted' },
+    { status: 'fulfilled' },
+    { status: 'gone' },
+    {},
+  ])('agrees with Item.$ on %j', (input) => {
+    expect(MarkItemRequest.safeParse(input).success).toBe(
+      Item.$.safeParse(input).success,
+    );
   });
 });

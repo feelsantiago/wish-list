@@ -23,6 +23,7 @@ import type {
   CreateItemInput,
   DeleteItemInput,
   ListItemsInput,
+  MarkItemInput,
   MoveItemInput,
   RecategorizeItemInput,
 } from './item.service.types.js';
@@ -371,6 +372,50 @@ describe('ItemService', () => {
 
       const failure = await buildService(stubs)
         .move(moveInput())
+        .match({ ok: () => undefined, err: (f) => f });
+
+      expect(failure?.name).toBe('unexpected');
+    });
+  });
+
+  describe('mark', () => {
+    function markInput(status: MarkItemInput['status']): MarkItemInput {
+      const item = Item.create({
+        wishlist: WISHLIST,
+        vendor: Id.generate(),
+        category: CATEGORY,
+        url: Url.from(URL),
+      });
+      const authorized = new Authorization(userFixture(USER))
+        .authorize({
+          item: Transitive.through(item, { wishlist: wishlistFixture(USER) }),
+        })
+        .unwrapOr(undefined as never);
+      return { authorized, status };
+    }
+
+    it.each(['fulfilled', 'wanted'] as const)(
+      'updates the Item to %s',
+      async (status) => {
+        const stubs = buildStubs();
+
+        const item = await buildService(stubs)
+          .mark(markInput(status))
+          .match({ ok: (value) => value, err: () => undefined });
+
+        expect(item?.status).toBe(status);
+        expect(stubs.update).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('wraps a repository failure as unexpected', async () => {
+      const stubs = buildStubs();
+      stubs.update.mockReturnValue(
+        AsyncResult.fromResult(err(Failure.create('query', 'boom'))),
+      );
+
+      const failure = await buildService(stubs)
+        .mark(markInput('fulfilled'))
         .match({ ok: () => undefined, err: (f) => f });
 
       expect(failure?.name).toBe('unexpected');

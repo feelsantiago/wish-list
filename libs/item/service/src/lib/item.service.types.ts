@@ -1,6 +1,7 @@
 import type {
   Category,
   Item,
+  Status,
   Url,
   UserAuthorized,
   Wishlist,
@@ -26,4 +27,9 @@ export type RecategorizeItemInput = {
 /** `wishlist` is the move's target, authorized directly (ADR-0053). */
 export type MoveItemInput = {
   authorized: UserAuthorized<{ item: Item; wishlist: Wishlist }>;
+};
+
+export type MarkItemInput = {
+  authorized: UserAuthorized<{ item: Item }>;
+  status: Status;
 };

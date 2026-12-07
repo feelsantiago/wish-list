@@ -290,4 +290,78 @@ describe('ItemController', () => {
       expect(reply.status).toBe(401);
     });
   });
+
+  describe('PUT /items/:itemId/status', () => {
+    function mark(token: string, item: string, body: unknown): Promise<Reply> {
+      return api.put(`/items/${item}/status`, Option.some(token), body);
+    }
+
+    async function itemOf(token: string): Promise<ItemResponse> {
+      const { wishlist, category } = await api.setup(token);
+      return api.data<ItemResponse>(
+        await api.createItem(token, wishlist, { url: PRODUCT, category }),
+      );
+    }
+
+    it('fulfills the Item and wants it back', async () => {
+      const item = await itemOf('pam');
+
+      const fulfilled = await mark('pam', item.id, { status: 'fulfilled' });
+      const wanted = await mark('pam', item.id, { status: 'wanted' });
+
+      expect(fulfilled.status).toBe(200);
+      expect(fulfilled.body).toMatchObject({
+        status: 'success',
+        data: { id: item.id, status: 'fulfilled' },
+      });
+      expect(api.data<ItemResponse>(wanted).status).toBe('wanted');
+    });
+
+    it('is harmless to send the Status the Item already has', async () => {
+      const item = await itemOf('quin');
+
+      const reply = await mark('quin', item.id, { status: 'wanted' });
+
+      expect(reply.status).toBe(200);
+      expect(api.data<ItemResponse>(reply).status).toBe('wanted');
+    });
+
+    it("refuses another user's Item and leaves its Status", async () => {
+      const item = await itemOf('rex');
+      await api.setup('sal');
+
+      expect((await mark('sal', item.id, { status: 'fulfilled' })).status).toBe(
+        403,
+      );
+      expect(
+        api.data<ItemResponse>(
+          await api.get(`/items/${item.id}`, Option.some('rex')),
+        ).status,
+      ).toBe('wanted');
+    });
+
+    it('answers 404 for an Item that does not exist', async () => {
+      await api.setup('ted');
+
+      expect(
+        (await mark('ted', Id.generate(), { status: 'fulfilled' })).status,
+      ).toBe(404);
+    });
+
+    it('rejects a Status that is not wanted or fulfilled', async () => {
+      const item = await itemOf('uma');
+
+      expect((await mark('uma', item.id, { status: 'gone' })).status).toBe(400);
+    });
+
+    it('refuses a request without a token', async () => {
+      const reply = await api.put(
+        `/items/${Id.generate()}/status`,
+        Option.none(),
+        { status: 'fulfilled' },
+      );
+
+      expect(reply.status).toBe(401);
+    });
+  });
 });

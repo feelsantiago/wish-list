@@ -183,6 +183,34 @@ describe('Item.move', () => {
   });
 });
 
+describe('Item.fulfill / Item.want', () => {
+  it('fulfills a wanted Item and wants it back, bumping updatedAt', () => {
+    const wanted = { ...pendingItem(), updatedAt: new Date(0) };
+
+    const fulfilled = Item.fulfill(wanted);
+    const back = Item.want(fulfilled);
+
+    expect(fulfilled.status).toBe('fulfilled');
+    expect(fulfilled.updatedAt.getTime()).toBeGreaterThan(0);
+    expect(back.status).toBe('wanted');
+    expect({ ...back, updatedAt: wanted.updatedAt }).toEqual(wanted);
+  });
+
+  it('narrows the Status and keeps the Extraction Status variant', () => {
+    const fulfilled = Item.fulfill(Item.failed(pendingItem(), 'timeout'));
+
+    expectTypeOf(fulfilled).toEqualTypeOf<FulfilledItem>();
+    expect(fulfilled._tag).toBe('failed');
+    expect(Item.isFailed(fulfilled) && fulfilled.reason).toBe('timeout');
+  });
+
+  it('Item.$ accepts only the two Statuses', () => {
+    expect(Item.$.safeParse({ status: 'fulfilled' }).success).toBe(true);
+    expect(Item.$.safeParse({ status: 'wanted' }).success).toBe(true);
+    expect(Item.$.safeParse({ status: 'gone' }).success).toBe(false);
+  });
+});
+
 describe('Item type guards', () => {
   it('isPending/isExtracted/isFailed narrow correctly', () => {
     const pending = pendingItem();

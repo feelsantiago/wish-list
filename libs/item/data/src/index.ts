@@ -1,4 +1,5 @@
 export { CreateItemRequest } from './lib/create-item-request.js';
+export { MarkItemRequest } from './lib/mark-item-request.js';
 export { MoveItemRequest } from './lib/move-item-request.js';
 export { RecategorizeItemRequest } from './lib/recategorize-item-request.js';
 export { ItemParams } from './lib/item-params.js';
