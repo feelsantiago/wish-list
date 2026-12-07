@@ -53,6 +53,9 @@
     },
     {
       "path": "./libs/authorization"
+    },
+    {
+      "path": "./libs/item/data"
     }
   ]
 }

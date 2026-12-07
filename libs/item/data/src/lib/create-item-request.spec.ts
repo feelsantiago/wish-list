@@ -1,0 +1,57 @@
+import { Id, Url } from '@wish-list/domain';
+import { CreateItemRequest } from './create-item-request.js';
+import { WishlistItemsParams } from './wishlist-items-params.js';
+
+const CATEGORY = '00000000-0000-4000-8000-000000000000';
+
+describe('CreateItemRequest', () => {
+  it.each([
+    'https://amazon.com/dp/123',
+    'http://acme.example/p/1',
+    'ftp://acme.example/p/1',
+    'not a url',
+    '',
+  ])('agrees with Url.$ on %j', (url) => {
+    expect(
+      CreateItemRequest.safeParse({ url, category: CATEGORY }).success,
+    ).toBe(Url.$.safeParse(url).success);
+  });
+
+  it.each([CATEGORY, 'not-a-uuid', ''])(
+    'agrees with Id.$ on %j',
+    (category) => {
+      expect(
+        CreateItemRequest.safeParse({ url: 'https://amazon.com', category })
+          .success,
+      ).toBe(Id.$.safeParse(category).success);
+    },
+  );
+
+  it('requires a category', () => {
+    expect(
+      CreateItemRequest.safeParse({ url: 'https://amazon.com' }).success,
+    ).toBe(false);
+  });
+
+  it('strips fields the caller does not choose', () => {
+    const parsed = CreateItemRequest.parse({
+      url: 'https://amazon.com',
+      category: CATEGORY,
+      wishlist: CATEGORY,
+      vendor: CATEGORY,
+      status: 'fulfilled',
+    });
+    expect(Object.keys(parsed).sort()).toEqual(['category', 'url']);
+  });
+});
+
+describe('WishlistItemsParams', () => {
+  it('accepts a uuid and refuses anything else', () => {
+    expect(
+      WishlistItemsParams.safeParse({ wishlistId: CATEGORY }).success,
+    ).toBe(true);
+    expect(WishlistItemsParams.safeParse({ wishlistId: '42' }).success).toBe(
+      false,
+    );
+  });
+});
