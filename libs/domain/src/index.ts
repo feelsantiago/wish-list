@@ -60,6 +60,9 @@ export type {
   FailedExtraction,
 } from './lib/extraction/extraction.js';
 export { Authorization } from './lib/authorization/authorization.js';
+export type { Member } from './lib/authorization/authorization.js';
+export { Transitive } from './lib/authorization/transitive.js';
+export type { Intransitive } from './lib/authorization/transitive.js';
 export { AuthorizationFailure } from './lib/authorization/authorization-failure.js';
 export type {
   AuthorizationFailureType,

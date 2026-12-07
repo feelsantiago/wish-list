@@ -129,6 +129,111 @@ describe('Item.correct', () => {
   });
 });
 
+describe('Item.recategorize', () => {
+  it('moves the Item to the Category and bumps updatedAt', () => {
+    const pending = { ...pendingItem(), updatedAt: new Date(0) };
+    const category = Id.generate();
+
+    const moved = Item.recategorize(pending, category);
+
+    expect(moved.category).toBe(category);
+    expect(moved.updatedAt.getTime()).toBeGreaterThan(0);
+    expect({
+      ...moved,
+      category: pending.category,
+      updatedAt: pending.updatedAt,
+    }).toEqual(pending);
+  });
+
+  it('keeps the Extraction Status variant', () => {
+    const failed = Item.failed(pendingItem(), 'timeout');
+
+    const moved = Item.recategorize(failed, Id.generate());
+
+    expectTypeOf(moved).toEqualTypeOf<FailedExtractionItem>();
+    expect(moved._tag).toBe('failed');
+    expect(moved.reason).toBe('timeout');
+  });
+});
+
+describe('Item.move', () => {
+  it('puts the Item on the Wishlist and bumps updatedAt', () => {
+    const pending = { ...pendingItem(), updatedAt: new Date(0) };
+    const wishlist = Id.generate();
+
+    const moved = Item.move(pending, wishlist);
+
+    expect(moved.wishlist).toBe(wishlist);
+    expect(moved.updatedAt.getTime()).toBeGreaterThan(0);
+    expect({
+      ...moved,
+      wishlist: pending.wishlist,
+      updatedAt: pending.updatedAt,
+    }).toEqual(pending);
+  });
+
+  it('keeps the Extraction Status variant', () => {
+    const moved = Item.move(
+      Item.failed(pendingItem(), 'timeout'),
+      Id.generate(),
+    );
+
+    expectTypeOf(moved).toEqualTypeOf<FailedExtractionItem>();
+    expect(moved.reason).toBe('timeout');
+  });
+});
+
+describe('Item.fulfill / Item.want', () => {
+  it('fulfills a wanted Item and wants it back, bumping updatedAt', () => {
+    const wanted = { ...pendingItem(), updatedAt: new Date(0) };
+
+    const fulfilled = Item.fulfill(wanted);
+    const back = Item.want(fulfilled);
+
+    expect(fulfilled.status).toBe('fulfilled');
+    expect(fulfilled.updatedAt.getTime()).toBeGreaterThan(0);
+    expect(back.status).toBe('wanted');
+    expect({ ...back, updatedAt: wanted.updatedAt }).toEqual(wanted);
+  });
+
+  it('narrows the Status and keeps the Extraction Status variant', () => {
+    const fulfilled = Item.fulfill(Item.failed(pendingItem(), 'timeout'));
+
+    expectTypeOf(fulfilled).toEqualTypeOf<FulfilledItem>();
+    expect(fulfilled._tag).toBe('failed');
+    expect(Item.isFailed(fulfilled) && fulfilled.reason).toBe('timeout');
+  });
+
+  it('Item.$ validates corrected details like Item.correct does', () => {
+    const details = Item.$.pick({ name: true, price: true, image: true });
+    const valid = {
+      name: 'Widget',
+      price: { amount: 19.99, currency: 'USD' },
+      image: 'https://amazon.com/img.png',
+    };
+
+    expect(details.safeParse(valid).success).toBe(true);
+    expect(details.safeParse({ ...valid, name: '' }).success).toBe(false);
+    expect(
+      details.safeParse({ ...valid, price: { amount: -1, currency: 'USD' } })
+        .success,
+    ).toBe(false);
+    expect(details.safeParse({ ...valid, image: 'nope' }).success).toBe(false);
+  });
+
+  it('Item.$ accepts only the two Statuses', () => {
+    expect(
+      Item.$.pick({ status: true }).safeParse({ status: 'fulfilled' }).success,
+    ).toBe(true);
+    expect(
+      Item.$.pick({ status: true }).safeParse({ status: 'wanted' }).success,
+    ).toBe(true);
+    expect(
+      Item.$.pick({ status: true }).safeParse({ status: 'gone' }).success,
+    ).toBe(false);
+  });
+});
+
 describe('Item type guards', () => {
   it('isPending/isExtracted/isFailed narrow correctly', () => {
     const pending = pendingItem();

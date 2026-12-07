@@ -50,6 +50,12 @@
     },
     {
       "path": "./libs/common/tracing"
+    },
+    {
+      "path": "./libs/authorization"
+    },
+    {
+      "path": "./libs/item/data"
     }
   ]
 }

@@ -2,16 +2,20 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { AccountService } from '@wish-list/account-service';
 import { AuthenticationModule } from '@wish-list/authentication';
+import { AuthorizationModule } from '@wish-list/authorization';
 import { ENV, EnvModule } from '@wish-list/common-config';
 import { HttpEdgeModule } from '@wish-list/common-http';
 import { LoggingModule } from '@wish-list/common-logging';
 import { TracingModule } from '@wish-list/common-tracing';
 import { DatabaseModule } from '@wish-list/database';
 import { ExtractionModule } from '@wish-list/extraction';
+import { ItemService } from '@wish-list/item-service';
 import { WishlistService } from '@wish-list/wishlist-service';
 import { AuthGuard } from '../auth/auth.guard.js';
 import { Env } from '../config/env.js';
 import { HealthController } from '../health/health.controller.js';
+import { ItemController } from '../item/item.controller.js';
+import { WishlistItemsController } from '../item/wishlist-items.controller.js';
 import { TelemetryShutdown } from '../telemetry/telemetry-shutdown.js';
 import { WishlistController } from '../wishlist/wishlist.controller.js';
 
@@ -55,11 +59,18 @@ const ENV_FILE_PATH = 'apps/api/.env';
         failureWindow: env.EXTRACTION_FAILURE_WINDOW_MS,
       }),
     }),
+    AuthorizationModule,
   ],
-  controllers: [HealthController, WishlistController],
+  controllers: [
+    HealthController,
+    WishlistController,
+    WishlistItemsController,
+    ItemController,
+  ],
   providers: [
     AccountService,
     WishlistService,
+    ItemService,
     TelemetryShutdown,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],

@@ -19,7 +19,8 @@
     "eslint.config.js",
     "eslint.config.cjs",
     "eslint.config.mjs",
-    "src/**/*.spec.ts"
+    "src/**/*.spec.ts",
+    "src/**/*.harness.ts"
   ],
   "references": [
     {
@@ -27,6 +28,12 @@
     },
     {
       "path": "../../libs/wishlist/data/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/item/service/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/item/data/tsconfig.lib.json"
     },
     {
       "path": "../../libs/extraction/tsconfig.lib.json"
@@ -57,6 +64,9 @@
     },
     {
       "path": "../../libs/common/config/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/authorization/tsconfig.lib.json"
     },
     {
       "path": "../../libs/authentication/tsconfig.lib.json"

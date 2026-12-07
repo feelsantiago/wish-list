@@ -71,6 +71,8 @@ controller, nothing more.
 | 26  | `@wish-list/common-tracing`: `@Traced()` decorator and `Trace` (injected, or static like Nest's `Logger`); spans end from the returned `Result`; `note`/`tag` act on the active span                                                 | ADR-0050    |
 | 27  | `Sensitive<T>` runtime wrapper on PII and credential fields in `libs/domain`; `RedactionPolicy` keys shared by pino and the tracing lib                                                                                              | ADR-0051    |
 | 28  | Libs log through `Trace.note` (span event + pino line, `info` by default); no span means log only; background work opens linked root spans                                                                                           | ADR-0052    |
+| 29  | Transitive Item ownership: `Transitive.through(item, { wishlist })` joins the same `authorize` bundle as direct members; the registry derives the owner, callers pass `{ item: id }`                                                 | ADR-0053    |
+| 30  | `libs/authorization`: one injectable `Ownership<TMember>` provider per owned entity over its repository; `EntityAuthorizer` composes them; transitive paths are constructor dependencies; M1 set is wishlist, category, coupon, item | ADR-0054    |
 
 Glossary changes made alongside: **Identity** added; **Status (of a User)** corrected
 (deactivation refuses requests, it does not block login); **Extraction Status** reworded so
@@ -202,10 +204,15 @@ FailureRenderer`, email and auth headers redacted.
 
 - ~~Which broker.~~ Resolved: Firebase Authentication (ADR-0034). Changes ADR-0032's lookup
   key to `providerId` alone, which needs a unique index on `users.provider_id` in M0 step 4.
-- `authorizeVia`'s exact shape for transitive Item ownership — designed in M1, its loading
-  half in `libs/authorization`, its checking half in `libs/domain`.
-- Whether `libs/authorization`'s registry batches its reads once bundles exceed two members.
+- ~~`authorizeVia`'s exact shape for transitive Item ownership.~~ Resolved: transitive
+  members (`Transitive`) in the one `authorize`, owner derived by the registry (ADR-0053).
+- Whether `EntityAuthorizer` batches its `Ownership` reads (or joins Item → Wishlist) once bundles grow.
 - Deleting a Category: reassign Items to Unsorted, or refuse while non-empty.
+- Deleting an Item (or a Wishlist, whose cascade reaches its Items) that Pro rows still
+  reference. `reservations`, `tracked_items` and `price_history` point at `items.id` with no
+  `onDelete`, so today the delete fails on the foreign key. Unreachable in the Free tier;
+  decide before Pro ships: cascade the three tables, or refuse with `conflict` while
+  Reservations exist. Either way it is a migration in `libs/database`.
 - When to move from libSQL to the new Turso engine (the Rust rewrite). Staging and prod stay
   on libSQL Turso Cloud databases for now: a new-engine Cloud database needs
   `@tursodatabase/serverless`, and Drizzle has no stable adapter for it (as of 2026-11,
