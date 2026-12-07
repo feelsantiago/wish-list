@@ -1,3 +1,4 @@
+export { CorrectItemRequest } from './lib/correct-item-request.js';
 export { CreateItemRequest } from './lib/create-item-request.js';
 export { MarkItemRequest } from './lib/mark-item-request.js';
 export { MoveItemRequest } from './lib/move-item-request.js';

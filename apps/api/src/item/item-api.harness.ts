@@ -52,30 +52,43 @@ class FakeIdentityVerifier {
   }
 }
 
-/** Always reads the same product from a Vendor already in the database. */
+/**
+ * Reads the same product from a Vendor already in the database, or fails the
+ * reading when the URL contains `/fail`.
+ */
 class FakeExtractor {
   public constructor(private readonly vendor: Id) {}
 
   public extract(url: Url): AsyncResult<Extraction, never> {
     return AsyncResult.fromResult(
       ok(
-        Extraction.succeeded({
-          url,
-          vendor: this.vendor,
-          source: 'json-ld',
-          data: {
-            name: 'Trail Runner 3',
-            price: { amount: 129.99, currency: 'USD' },
-            image: Url.from('https://cdn.acme.example/trail-runner-3.jpg'),
-          },
-          vendorData: {
-            name: 'Acme Outfitters',
-            website: Url.from('https://acme.example'),
-            currency: 'USD',
-          },
-        }),
+        url.includes('/fail')
+          ? Extraction.failed({
+              url,
+              vendor: this.vendor,
+              reason: 'llm-failed',
+            })
+          : this.succeeded(url),
       ),
     );
+  }
+
+  private succeeded(url: Url): Extraction {
+    return Extraction.succeeded({
+      url,
+      vendor: this.vendor,
+      source: 'json-ld',
+      data: {
+        name: 'Trail Runner 3',
+        price: { amount: 129.99, currency: 'USD' },
+        image: Url.from('https://cdn.acme.example/trail-runner-3.jpg'),
+      },
+      vendorData: {
+        name: 'Acme Outfitters',
+        website: Url.from('https://acme.example'),
+        currency: 'USD',
+      },
+    });
   }
 }
 

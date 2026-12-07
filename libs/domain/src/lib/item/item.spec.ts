@@ -204,10 +204,33 @@ describe('Item.fulfill / Item.want', () => {
     expect(Item.isFailed(fulfilled) && fulfilled.reason).toBe('timeout');
   });
 
+  it('Item.$ validates corrected details like Item.correct does', () => {
+    const details = Item.$.pick({ name: true, price: true, image: true });
+    const valid = {
+      name: 'Widget',
+      price: { amount: 19.99, currency: 'USD' },
+      image: 'https://amazon.com/img.png',
+    };
+
+    expect(details.safeParse(valid).success).toBe(true);
+    expect(details.safeParse({ ...valid, name: '' }).success).toBe(false);
+    expect(
+      details.safeParse({ ...valid, price: { amount: -1, currency: 'USD' } })
+        .success,
+    ).toBe(false);
+    expect(details.safeParse({ ...valid, image: 'nope' }).success).toBe(false);
+  });
+
   it('Item.$ accepts only the two Statuses', () => {
-    expect(Item.$.safeParse({ status: 'fulfilled' }).success).toBe(true);
-    expect(Item.$.safeParse({ status: 'wanted' }).success).toBe(true);
-    expect(Item.$.safeParse({ status: 'gone' }).success).toBe(false);
+    expect(
+      Item.$.pick({ status: true }).safeParse({ status: 'fulfilled' }).success,
+    ).toBe(true);
+    expect(
+      Item.$.pick({ status: true }).safeParse({ status: 'wanted' }).success,
+    ).toBe(true);
+    expect(
+      Item.$.pick({ status: true }).safeParse({ status: 'gone' }).success,
+    ).toBe(false);
   });
 });
 

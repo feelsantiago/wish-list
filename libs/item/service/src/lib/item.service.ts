@@ -12,6 +12,7 @@ import { ItemRepository, ItemScope } from '@wish-list/database';
 import { Extractor } from '@wish-list/extraction';
 import { ServiceFailure } from '@wish-list/common-error/service';
 import type {
+  CorrectItemInput,
   CreateItemInput,
   DeleteItemInput,
   ListItemsInput,
@@ -81,6 +82,32 @@ export class ItemService {
     return this.items
       .update(marked)
       .mapErr((error) => ServiceFailure.unexpected(error));
+  }
+
+  /**
+   * Manual entry over what extraction read, or failed to. A Pending Item has
+   * nothing to correct yet: `conflict`.
+   */
+  public correct(input: CorrectItemInput): AsyncResult<Item, ServiceFailure> {
+    return AsyncResult.fromResult(
+      match(input.authorized.item)
+        .with({ _tag: 'pending' }, (pending): Result<Item, ServiceFailure> =>
+          Result.err(
+            ServiceFailure.conflict(
+              `Item ${pending.id} is still Pending; it has nothing to correct`,
+            ),
+          ),
+        )
+        .otherwise((read) =>
+          Item.correct(read, input.data).mapErr((failure) =>
+            ServiceFailure.invalid(failure),
+          ),
+        ),
+    ).andThen((corrected) =>
+      this.items
+        .update(corrected)
+        .mapErr((error) => ServiceFailure.unexpected(error)),
+    );
   }
 
   public delete(input: DeleteItemInput): AsyncResult<void, ServiceFailure> {

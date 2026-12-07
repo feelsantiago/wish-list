@@ -1,6 +1,6 @@
+import type { Item } from '@wish-list/domain';
 import type {
   Category,
-  Item,
   Status,
   Url,
   UserAuthorized,
@@ -32,4 +32,9 @@ export type MoveItemInput = {
 export type MarkItemInput = {
   authorized: UserAuthorized<{ item: Item }>;
   status: Status;
+};
+
+export type CorrectItemInput = {
+  authorized: UserAuthorized<{ item: Item }>;
+  data: Item.ExtractionData;
 };

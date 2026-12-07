@@ -13,13 +13,18 @@ import {
   Url,
   Wishlist,
 } from '@wish-list/domain';
-import type { ExtractionReason, SucceededExtraction } from '@wish-list/domain';
+import type {
+  ExtractionReason,
+  PendingItem,
+  SucceededExtraction,
+} from '@wish-list/domain';
 import { ItemScope } from '@wish-list/database';
 import type { ItemRepository } from '@wish-list/database';
 import type { Extractor } from '@wish-list/extraction';
 import { ExtractionFailure } from '@wish-list/extraction';
 import { ItemService } from './item.service.js';
 import type {
+  CorrectItemInput,
   CreateItemInput,
   DeleteItemInput,
   ListItemsInput,
@@ -419,6 +424,70 @@ describe('ItemService', () => {
         .match({ ok: () => undefined, err: (f) => f });
 
       expect(failure?.name).toBe('unexpected');
+    });
+  });
+
+  describe('correct', () => {
+    const DATA = {
+      name: 'Trail Runner 3',
+      price: { amount: 99.5, currency: 'USD' as const },
+      image: Url.from('https://cdn.acme.example/fixed.jpg'),
+    };
+
+    function correctInput(
+      item: Item,
+      data: CorrectItemInput['data'] = DATA,
+    ): CorrectItemInput {
+      const authorized = new Authorization(userFixture(USER))
+        .authorize({
+          item: Transitive.through(item, { wishlist: wishlistFixture(USER) }),
+        })
+        .unwrapOr(undefined as never);
+      return { authorized, data };
+    }
+
+    function pending(): PendingItem {
+      return Item.create({
+        wishlist: WISHLIST,
+        vendor: Id.generate(),
+        category: CATEGORY,
+        url: Url.from(URL),
+      });
+    }
+
+    it('fills a Failed Item with the entered details', async () => {
+      const stubs = buildStubs();
+      const failed = Item.failed(pending(), 'llm-failed');
+
+      const item = await buildService(stubs)
+        .correct(correctInput(failed))
+        .match({ ok: (value) => value, err: () => undefined });
+
+      expect(item).toMatchObject({ _tag: 'extracted', id: failed.id, ...DATA });
+      expect(stubs.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses a Pending Item as a conflict, writing nothing', async () => {
+      const stubs = buildStubs();
+
+      const failure = await buildService(stubs)
+        .correct(correctInput(pending()))
+        .match({ ok: () => undefined, err: (f) => f });
+
+      expect(failure?.name).toBe('conflict');
+      expect(stubs.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses invalid details as invalid, writing nothing', async () => {
+      const stubs = buildStubs();
+      const failed = Item.failed(pending(), 'timeout');
+
+      const failure = await buildService(stubs)
+        .correct(correctInput(failed, { ...DATA, name: '' }))
+        .match({ ok: () => undefined, err: (f) => f });
+
+      expect(failure?.name).toBe('invalid');
+      expect(stubs.update).not.toHaveBeenCalled();
     });
   });
 });

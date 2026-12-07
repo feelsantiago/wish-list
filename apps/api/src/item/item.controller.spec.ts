@@ -364,4 +364,87 @@ describe('ItemController', () => {
       expect(reply.status).toBe(401);
     });
   });
+
+  describe('PUT /items/:itemId/details', () => {
+    const DETAILS = {
+      name: 'Trail Runner 3 (blue)',
+      price: { amount: 99.5, currency: 'USD' },
+      image: 'https://cdn.acme.example/blue.jpg',
+    };
+
+    function correct(
+      token: string,
+      item: string,
+      body: unknown,
+    ): Promise<Reply> {
+      return api.put(`/items/${item}/details`, Option.some(token), body);
+    }
+
+    async function itemOf(token: string, url: string): Promise<ItemResponse> {
+      const { wishlist, category } = await api.setup(token);
+      return api.data<ItemResponse>(
+        await api.createItem(token, wishlist, { url, category }),
+      );
+    }
+
+    it('fills a Failed Item and makes it Extracted', async () => {
+      const item = await itemOf('vic', 'https://acme.example/fail/1');
+      expect(item._tag).toBe('failed');
+
+      const reply = await correct('vic', item.id, DETAILS);
+
+      expect(reply.status).toBe(200);
+      expect(reply.body).toMatchObject({
+        status: 'success',
+        data: { id: item.id, _tag: 'extracted', ...DETAILS },
+      });
+    });
+
+    it('overwrites what extraction read on an Extracted Item', async () => {
+      const item = await itemOf('wes', PRODUCT);
+
+      const reply = await correct('wes', item.id, DETAILS);
+
+      expect(api.data<ItemResponse>(reply)).toMatchObject(DETAILS);
+    });
+
+    it("refuses another user's Item", async () => {
+      const item = await itemOf('xia', PRODUCT);
+      await api.setup('yan');
+
+      expect((await correct('yan', item.id, DETAILS)).status).toBe(403);
+    });
+
+    it('answers 404 for an Item that does not exist', async () => {
+      await api.setup('zed');
+
+      expect((await correct('zed', Id.generate(), DETAILS)).status).toBe(404);
+    });
+
+    it('rejects incomplete details: PUT sends the whole sub-resource', async () => {
+      const item = await itemOf('abe', PRODUCT);
+
+      const reply = await correct('abe', item.id, { name: 'Only a name' });
+
+      expect(reply.status).toBe(400);
+      expect(reply.body).toMatchObject({
+        error: {
+          issues: expect.arrayContaining([
+            expect.objectContaining({ path: 'price' }),
+            expect.objectContaining({ path: 'image' }),
+          ]),
+        },
+      });
+    });
+
+    it('refuses a request without a token', async () => {
+      const reply = await api.put(
+        `/items/${Id.generate()}/details`,
+        Option.none(),
+        DETAILS,
+      );
+
+      expect(reply.status).toBe(401);
+    });
+  });
 });

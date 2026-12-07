@@ -15,6 +15,7 @@ import type { ActiveUser } from '@wish-list/domain';
 import type { ItemResponse } from '@wish-list/item-data';
 import { ItemService } from '@wish-list/item-service';
 import { CurrentUser } from '../auth/current-user.decorator.js';
+import { CorrectItemDto } from './correct-item.dto.js';
 import { ItemParamsDto } from './item-params.dto.js';
 import { MarkItemDto } from './mark-item.dto.js';
 import { MoveItemDto } from './move-item.dto.js';
@@ -88,6 +89,20 @@ export class ItemController {
       .andThen((authorized) =>
         this.items.mark({ authorized, status: body.status }),
       )
+      .map(Item.plain);
+  }
+
+  /** Manual details over what extraction read; 409 while the Item is Pending. */
+  @Put(':itemId/details')
+  public correct(
+    @CurrentUser() user: ActiveUser,
+    @Param() params: ItemParamsDto,
+    @Body() body: CorrectItemDto,
+  ): AsyncResult<ItemResponse, ServiceFailure> {
+    return this.authorizer
+      .authorize(user, { item: params.itemId })
+      .mapErr((failure): ServiceFailure => failure)
+      .andThen((authorized) => this.items.correct({ authorized, data: body }))
       .map(Item.plain);
   }
 

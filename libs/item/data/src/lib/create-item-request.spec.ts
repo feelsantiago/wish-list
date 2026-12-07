@@ -1,4 +1,5 @@
 import { Id, Item, Url } from '@wish-list/domain';
+import { CorrectItemRequest } from './correct-item-request.js';
 import { CreateItemRequest } from './create-item-request.js';
 import { ItemParams } from './item-params.js';
 import { MarkItemRequest } from './mark-item-request.js';
@@ -105,7 +106,28 @@ describe('MarkItemRequest', () => {
     {},
   ])('agrees with Item.$ on %j', (input) => {
     expect(MarkItemRequest.safeParse(input).success).toBe(
-      Item.$.safeParse(input).success,
+      Item.$.pick({ status: true }).safeParse(input).success,
+    );
+  });
+});
+
+describe('CorrectItemRequest', () => {
+  const valid = {
+    name: 'Widget',
+    price: { amount: 19.99, currency: 'USD' },
+    image: 'https://amazon.com/img.png',
+  };
+
+  it.each([
+    valid,
+    { ...valid, name: '' },
+    { ...valid, price: { amount: 19.99, currency: 'EUR' } },
+    { ...valid, image: 'nope' },
+    { name: 'Widget' },
+  ])('agrees with Item.$ on %j', (input) => {
+    expect(CorrectItemRequest.safeParse(input).success).toBe(
+      Item.$.pick({ name: true, price: true, image: true }).safeParse(input)
+        .success,
     );
   });
 });

@@ -4,7 +4,7 @@ import { Result } from '@wish-list/common-result';
 import type { Plain } from '../plain/plain.js';
 import { Id } from '../id/id.js';
 import { Url } from '../url/url.js';
-import type { Money } from '../money/money.js';
+import { Money } from '../money/money.js';
 import { DomainFailure } from '../domain-failure/domain-failure.js';
 
 export type Status = 'wanted' | 'fulfilled';
@@ -45,6 +45,9 @@ export namespace Item {
   /** The fields a client sets directly on an Item (ADR-0043). */
   export const $ = z.object({
     status: z.enum(['wanted', 'fulfilled']),
+    name: z.string().min(1),
+    price: Money.$,
+    image: Url.$,
   });
 
   const extractionData$ = z.object({
