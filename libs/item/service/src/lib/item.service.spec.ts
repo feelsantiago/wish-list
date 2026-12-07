@@ -8,6 +8,7 @@ import {
   Extraction,
   Id,
   Item,
+  Transitive,
   User,
   Url,
   Wishlist,
@@ -18,7 +19,11 @@ import type { ItemRepository } from '@wish-list/database';
 import type { Extractor } from '@wish-list/extraction';
 import { ExtractionFailure } from '@wish-list/extraction';
 import { ItemService } from './item.service.js';
-import type { CreateItemInput, ListItemsInput } from './item.service.types.js';
+import type {
+  CreateItemInput,
+  DeleteItemInput,
+  ListItemsInput,
+} from './item.service.types.js';
 
 const USER = Id.generate();
 const WISHLIST = Id.generate();
@@ -78,12 +83,14 @@ function failedExtraction(reason: ExtractionReason): Extraction {
 interface Stubs {
   readonly insert: ReturnType<typeof vi.fn>;
   readonly all: ReturnType<typeof vi.fn>;
+  readonly delete: ReturnType<typeof vi.fn>;
   readonly extract: ReturnType<typeof vi.fn>;
 }
 
 function buildStubs(): Stubs {
   return {
     all: vi.fn(() => AsyncResult.fromResult(ok([]))),
+    delete: vi.fn(() => AsyncResult.fromResult(ok(undefined))),
     insert: vi.fn(
       (item) => AsyncResult.fromResult(ok(item)) as AsyncResult<never, never>,
     ),
@@ -95,7 +102,11 @@ function buildStubs(): Stubs {
 
 function buildService(stubs: Stubs): ItemService {
   return new ItemService(
-    { insert: stubs.insert, all: stubs.all } as unknown as ItemRepository,
+    {
+      insert: stubs.insert,
+      all: stubs.all,
+      delete: stubs.delete,
+    } as unknown as ItemRepository,
     { extract: stubs.extract } as unknown as Extractor,
   );
 }
@@ -224,6 +235,46 @@ describe('ItemService', () => {
 
       const failure = await service
         .list(listInput())
+        .match({ ok: () => undefined, err: (f) => f });
+
+      expect(failure?.name).toBe('unexpected');
+    });
+  });
+
+  describe('delete', () => {
+    function deleteInput(): DeleteItemInput {
+      const item = Item.create({
+        wishlist: WISHLIST,
+        vendor: Id.generate(),
+        category: CATEGORY,
+        url: Url.from(URL),
+      });
+      const authorized = new Authorization(userFixture(USER))
+        .authorize({
+          item: Transitive.through(item, { wishlist: wishlistFixture(USER) }),
+        })
+        .unwrapOr(undefined as never);
+      return { authorized };
+    }
+
+    it('deletes the authorized Item by id', async () => {
+      const stubs = buildStubs();
+      const input = deleteInput();
+
+      const result = await buildService(stubs).delete(input).toPromise();
+
+      expect(result.isOk()).toBe(true);
+      expect(stubs.delete).toHaveBeenCalledWith(input.authorized.item.id);
+    });
+
+    it('wraps a repository failure as unexpected', async () => {
+      const stubs = buildStubs();
+      stubs.delete.mockReturnValue(
+        AsyncResult.fromResult(err(Failure.create('query', 'boom'))),
+      );
+
+      const failure = await buildService(stubs)
+        .delete(deleteInput())
         .match({ ok: () => undefined, err: (f) => f });
 
       expect(failure?.name).toBe('unexpected');

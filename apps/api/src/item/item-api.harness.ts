@@ -159,6 +159,14 @@ export class ItemApiHarness {
     return { status: res.status, body: await res.json() };
   }
 
+  public async delete(path: string, token: Option<string>): Promise<Reply> {
+    const res = await fetch(`${this.base}${path}`, {
+      method: 'DELETE',
+      headers: this.headers(token),
+    });
+    return { status: res.status, body: await res.json() };
+  }
+
   public async post(
     path: string,
     token: Option<string>,

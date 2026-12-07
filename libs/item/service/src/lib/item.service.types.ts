@@ -1,5 +1,6 @@
 import type {
   Category,
+  Item,
   Url,
   UserAuthorized,
   Wishlist,
@@ -12,4 +13,8 @@ export type CreateItemInput = {
 
 export type ListItemsInput = {
   authorized: UserAuthorized<{ wishlist: Wishlist }>;
+};
+
+export type DeleteItemInput = {
+  authorized: UserAuthorized<{ item: Item }>;
 };

@@ -63,4 +63,57 @@ describe('ItemController', () => {
       ).toBe(401);
     });
   });
+
+  describe('DELETE /items/:itemId', () => {
+    function remove(token: string, item: string): Promise<Reply> {
+      return api.delete(`/items/${item}`, Option.some(token));
+    }
+
+    async function itemOf(token: string): Promise<ItemResponse> {
+      const { wishlist, category } = await api.setup(token);
+      return api.data<ItemResponse>(
+        await api.createItem(token, wishlist, { url: PRODUCT, category }),
+      );
+    }
+
+    it('deletes the Item and answers 200 with data: null', async () => {
+      const item = await itemOf('walter');
+
+      const reply = await remove('walter', item.id);
+
+      expect(reply.status).toBe(200);
+      expect(reply.body).toEqual({ status: 'success', data: null });
+      expect(
+        (await api.get(`/items/${item.id}`, Option.some('walter'))).status,
+      ).toBe(404);
+    });
+
+    it("refuses an Item on another user's Wishlist and keeps it", async () => {
+      const item = await itemOf('xavier');
+      await api.setup('yvonne');
+
+      expect((await remove('yvonne', item.id)).status).toBe(403);
+      expect(
+        (await api.get(`/items/${item.id}`, Option.some('xavier'))).status,
+      ).toBe(200);
+    });
+
+    it('answers 404 for an Item that does not exist', async () => {
+      await api.setup('zoe');
+
+      expect((await remove('zoe', Id.generate())).status).toBe(404);
+    });
+
+    it('rejects a malformed item id', async () => {
+      await api.setup('amy');
+
+      expect((await remove('amy', 'not-a-uuid')).status).toBe(400);
+    });
+
+    it('refuses a request without a token', async () => {
+      expect(
+        (await api.delete(`/items/${Id.generate()}`, Option.none())).status,
+      ).toBe(401);
+    });
+  });
 });

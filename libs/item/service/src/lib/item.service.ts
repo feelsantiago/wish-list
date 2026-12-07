@@ -11,7 +11,11 @@ import type {
 import { ItemRepository, ItemScope } from '@wish-list/database';
 import { Extractor } from '@wish-list/extraction';
 import { ServiceFailure } from '@wish-list/common-error/service';
-import type { CreateItemInput, ListItemsInput } from './item.service.types.js';
+import type {
+  CreateItemInput,
+  DeleteItemInput,
+  ListItemsInput,
+} from './item.service.types.js';
 
 @Injectable()
 @Traced()
@@ -45,6 +49,12 @@ export class ItemService {
   public list(input: ListItemsInput): AsyncResult<Item[], ServiceFailure> {
     return this.items
       .all(ItemScope.wishlist(input.authorized.wishlist.id))
+      .mapErr((error) => ServiceFailure.unexpected(error));
+  }
+
+  public delete(input: DeleteItemInput): AsyncResult<void, ServiceFailure> {
+    return this.items
+      .delete(input.authorized.item.id)
       .mapErr((error) => ServiceFailure.unexpected(error));
   }
 
