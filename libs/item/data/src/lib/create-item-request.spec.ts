@@ -1,5 +1,6 @@
 import { Id, Url } from '@wish-list/domain';
 import { CreateItemRequest } from './create-item-request.js';
+import { ItemParams } from './item-params.js';
 import { WishlistItemsParams } from './wishlist-items-params.js';
 
 const CATEGORY = '00000000-0000-4000-8000-000000000000';
@@ -53,5 +54,12 @@ describe('WishlistItemsParams', () => {
     expect(WishlistItemsParams.safeParse({ wishlistId: '42' }).success).toBe(
       false,
     );
+  });
+});
+
+describe('ItemParams', () => {
+  it('accepts a uuid and refuses anything else', () => {
+    expect(ItemParams.safeParse({ itemId: CATEGORY }).success).toBe(true);
+    expect(ItemParams.safeParse({ itemId: '42' }).success).toBe(false);
   });
 });

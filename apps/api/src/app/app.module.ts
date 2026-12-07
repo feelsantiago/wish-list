@@ -15,6 +15,7 @@ import { AuthGuard } from '../auth/auth.guard.js';
 import { Env } from '../config/env.js';
 import { HealthController } from '../health/health.controller.js';
 import { ItemController } from '../item/item.controller.js';
+import { WishlistItemsController } from '../item/wishlist-items.controller.js';
 import { TelemetryShutdown } from '../telemetry/telemetry-shutdown.js';
 import { WishlistController } from '../wishlist/wishlist.controller.js';
 
@@ -60,7 +61,12 @@ const ENV_FILE_PATH = 'apps/api/.env';
     }),
     AuthorizationModule,
   ],
-  controllers: [HealthController, WishlistController, ItemController],
+  controllers: [
+    HealthController,
+    WishlistController,
+    WishlistItemsController,
+    ItemController,
+  ],
   providers: [
     AccountService,
     WishlistService,
