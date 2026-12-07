@@ -16,7 +16,7 @@ pure `Authorization` in `libs/domain`. A transitive path is a constructor depend
 ```ts
 // libs/authorization: the contract
 export interface Ownership<TMember> {
-  load(id: Id): AsyncResult<TMember, OwnershipFailure>;
+  load(id: Id): AsyncResult<Option<TMember>, OwnershipFailure>; // None: no such row
 }
 
 // a directly owned entity
@@ -25,13 +25,10 @@ export interface Ownership<TMember> {
 export class WishlistOwnership implements Ownership<Wishlist> {
   public constructor(private readonly wishlists: WishlistRepository) {}
 
-  public load(id: Id): AsyncResult<Wishlist, OwnershipFailure> {
+  public load(id: Id): AsyncResult<Option<Wishlist>, OwnershipFailure> {
     return this.wishlists
       .find(id, QueryScope.all())
-      .mapErr(OwnershipFailure.unexpected)
-      .andThen((found) =>
-        found.okOrElse(() => OwnershipFailure.notFound('wishlist', id)),
-      );
+      .mapErr(OwnershipFailure.unexpected);
   }
 }
 
@@ -44,10 +41,10 @@ export class ItemOwnership implements Ownership<Transitive<Item>> {
     private readonly wishlists: WishlistOwnership,
   ) {}
 
-  public load(id: Id): AsyncResult<Transitive<Item>, OwnershipFailure> {
-    // items.find(id) → none: notFound('item', id)
-    // wishlists.load(item.wishlist) → not-found becomes unexpected (the foreign key forbids it)
-    // → Transitive.through(item, { wishlist })
+  public load(id: Id): AsyncResult<Option<Transitive<Item>>, OwnershipFailure> {
+    // items.find(id) → None stays None
+    // wishlists.load(item.wishlist) → None is ownerMissing, an `unexpected` (the foreign key forbids it)
+    // → Some(Transitive.through(item, { wishlist }))
   }
 }
 
@@ -114,10 +111,14 @@ user's Item and another's Category through together.
   leaves the key out of `OwnedKey`, so a controller naming it does not compile.
 - **Each provider is its own span** (`@Traced()`, ADR-0050). The Item's two reads show as
   `ItemOwnership.load` with `WishlistOwnership.load` nested under it.
-- **Failures.** `OwnershipFailure` (`not-found` | `unexpected`) lives in its own file with
-  factory functions (`notFound(key, id)`, `unexpected(cause)`), following
-  `ExtractionFailure`. `EntityAuthorizerFailure` is `OwnershipFailure | AuthorizationFailure`,
-  and both are assignable into a `ServiceFailure` channel by covariance (ADR-0030).
+- **Failures.** A provider answers `Option`, like the repository under it, so a missing
+  row is not a failure at that level. It cannot name the bundle key either, since one
+  provider serves any key. `OwnershipFailure` is `unexpected` only
+  (`unexpected(cause)`, `ownerMissing(key, id, owner)`). `EntityAuthorizer` turns every
+  `None` into one `EntityAuthorizerFailure.notFound(members)`. Each lives in its own file,
+  following `ExtractionFailure`. `EntityAuthorizerFailure` is
+  `Failure<'not-found'> | OwnershipFailure | AuthorizationFailure`, and all of it is
+  assignable into a `ServiceFailure` channel by covariance (ADR-0030).
 - **Members load in parallel**, one provider call per key. Every missing member is
   reported in one `not-found`, just as `Authorization` reports every foreign member in one
   `forbidden`. If any member is missing, `authorize` does not run.
