@@ -8,6 +8,7 @@ import type { TestDatabase } from '../testing/test-db.js';
 import { createTestingModule } from '../testing/testing-module.js';
 import {
   makeCategory,
+  makeReservation,
   makeUser,
   makeVendor,
   makeWishlist,
@@ -18,6 +19,7 @@ import { VendorRepository } from '../vendor/vendor.repository.js';
 import { CategoryRepository } from '../category/category.repository.js';
 import { ItemRepository } from './item.repository.js';
 import { ItemScope } from './item-scope.js';
+import { ReservationRepository } from '../reservation/reservation.repository.js';
 
 function money(): Money {
   const result = Money.create(19.99, 'USD');
@@ -132,6 +134,53 @@ describe('ItemRepository', () => {
       err: () => {
         throw new Error('expected ok');
       },
+    });
+  });
+
+  describe('delete', () => {
+    it('removes the row', async () => {
+      const item = pendingItem();
+      await repository.insert(item).unwrapOr(item);
+
+      const deleted = await repository.delete(item.id).toPromise();
+      const found = await repository.find(item.id).toPromise();
+
+      expect(deleted.isOk()).toBe(true);
+      expect(found.isOk() && found.value.isNone()).toBe(true);
+    });
+
+    it('leaves the other items on the wishlist', async () => {
+      const kept = pendingItem();
+      const removed = pendingItem();
+      await repository.insert(kept).unwrapOr(kept);
+      await repository.insert(removed).unwrapOr(removed);
+
+      await repository.delete(removed.id).toPromise();
+      const found = await repository
+        .all(ItemScope.wishlist(wishlistId))
+        .toPromise();
+
+      expect(found.isOk() && found.value.map((i) => i.id)).toEqual([kept.id]);
+    });
+
+    it('is a no-op for a missing id', async () => {
+      const deleted = await repository.delete(Id.generate()).toPromise();
+
+      expect(deleted.isOk()).toBe(true);
+    });
+
+    it('fails while a Reservation still references the item', async () => {
+      const item = pendingItem();
+      await repository.insert(item).unwrapOr(item);
+      const reservation = makeReservation(item.id);
+      await moduleRef
+        .get(ReservationRepository)
+        .insert(reservation)
+        .unwrapOr(reservation);
+
+      const deleted = await repository.delete(item.id).toPromise();
+
+      expect(deleted.isErr()).toBe(true);
     });
   });
 });

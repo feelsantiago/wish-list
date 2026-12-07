@@ -208,6 +208,11 @@ FailureRenderer`, email and auth headers redacted.
   members (`Transitive`) in the one `authorize`, owner derived by the registry (ADR-0053).
 - Whether `EntityAuthorizer` batches its `Ownership` reads (or joins Item → Wishlist) once bundles grow.
 - Deleting a Category: reassign Items to Unsorted, or refuse while non-empty.
+- Deleting an Item (or a Wishlist, whose cascade reaches its Items) that Pro rows still
+  reference. `reservations`, `tracked_items` and `price_history` point at `items.id` with no
+  `onDelete`, so today the delete fails on the foreign key. Unreachable in the Free tier;
+  decide before Pro ships: cascade the three tables, or refuse with `conflict` while
+  Reservations exist. Either way it is a migration in `libs/database`.
 - When to move from libSQL to the new Turso engine (the Rust rewrite). Staging and prod stay
   on libSQL Turso Cloud databases for now: a new-engine Cloud database needs
   `@tursodatabase/serverless`, and Drizzle has no stable adapter for it (as of 2026-11,

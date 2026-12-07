@@ -8,6 +8,7 @@ import type {
   Readable,
   Insertable,
   Updatable,
+  Deletable,
   Listable,
 } from '../repository/capability.js';
 import {
@@ -15,6 +16,7 @@ import {
   all,
   insert,
   update,
+  remove,
   type RepositoryOptions,
 } from '../repository/operation.js';
 import { QueryScope } from '../repository/query-scope.js';
@@ -32,6 +34,7 @@ export class ItemRepository
     Readable<Item>,
     Insertable<Item>,
     Updatable<Item>,
+    Deletable,
     Listable<Item, typeof items>
 {
   private readonly options: RepositoryOptions<Item, ItemRow, typeof items>;
@@ -53,6 +56,11 @@ export class ItemRepository
 
   public update(entity: Item): AsyncResult<Item, DatabaseFailure> {
     return update(this.options, entity);
+  }
+
+  /** Unscoped: callers authorize the Item first (ADR-0053, ADR-0054). */
+  public delete(id: Id): AsyncResult<void, DatabaseFailure> {
+    return remove(this.options, id);
   }
 
   public all(
