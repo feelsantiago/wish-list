@@ -447,4 +447,72 @@ describe('ItemController', () => {
       expect(reply.status).toBe(401);
     });
   });
+
+  describe('POST /items/:itemId/extraction', () => {
+    function reextract(token: string, item: string): Promise<Reply> {
+      return api.post(`/items/${item}/extraction`, Option.some(token), {});
+    }
+
+    async function itemOf(token: string, url: string): Promise<ItemResponse> {
+      const { wishlist, category } = await api.setup(token);
+      return api.data<ItemResponse>(
+        await api.createItem(token, wishlist, { url, category }),
+      );
+    }
+
+    it('re-reads a Failed Item into an Extracted one', async () => {
+      const item = await itemOf('bo', 'https://acme.example/fail/2');
+
+      const reply = await reextract('bo', item.id);
+
+      expect(reply.status).toBe(201);
+      expect(reply.body).toMatchObject({
+        status: 'created',
+        data: { id: item.id, _tag: 'extracted', name: 'Trail Runner 3' },
+      });
+      expect(
+        api.data<ItemResponse>(
+          await api.get(`/items/${item.id}`, Option.some('bo')),
+        )._tag,
+      ).toBe('extracted');
+    });
+
+    it('keeps the Item Failed when the fresh reading fails too', async () => {
+      const item = await itemOf('cy', 'https://acme.example/always-fail/1');
+
+      const reply = await reextract('cy', item.id);
+
+      expect(reply.status).toBe(201);
+      expect(api.data<ItemResponse>(reply)._tag).toBe('failed');
+    });
+
+    it('answers 409 for an Item that is already Extracted', async () => {
+      const item = await itemOf('di', PRODUCT);
+
+      expect((await reextract('di', item.id)).status).toBe(409);
+    });
+
+    it("refuses another user's Item", async () => {
+      const item = await itemOf('ed', 'https://acme.example/fail/3');
+      await api.setup('flo');
+
+      expect((await reextract('flo', item.id)).status).toBe(403);
+    });
+
+    it('answers 404 for an Item that does not exist', async () => {
+      await api.setup('gil');
+
+      expect((await reextract('gil', Id.generate())).status).toBe(404);
+    });
+
+    it('refuses a request without a token', async () => {
+      const reply = await api.post(
+        `/items/${Id.generate()}/extraction`,
+        Option.none(),
+        {},
+      );
+
+      expect(reply.status).toBe(401);
+    });
+  });
 });

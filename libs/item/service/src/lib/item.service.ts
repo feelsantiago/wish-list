@@ -7,6 +7,7 @@ import type {
   ExtractedItem,
   FailedExtractionItem,
   Id,
+  PendingItem,
 } from '@wish-list/domain';
 import { ItemRepository, ItemScope } from '@wish-list/database';
 import { Extractor } from '@wish-list/extraction';
@@ -19,6 +20,7 @@ import type {
   MarkItemInput,
   MoveItemInput,
   RecategorizeItemInput,
+  ReextractItemInput,
 } from './item.service.types.js';
 
 @Injectable()
@@ -110,6 +112,27 @@ export class ItemService {
     );
   }
 
+  /**
+   * Reads a Failed Item's page again, bypassing recent readings. Only a Failed
+   * Item is re-read (CONTEXT.md, Extraction Status): Pending has a reading to
+   * wait for, Extracted already has its fields.
+   */
+  public reextract(
+    input: ReextractItemInput,
+  ): AsyncResult<Item, ServiceFailure> {
+    return match(input.authorized.item)
+      .with({ _tag: 'failed' }, (failed) => this.reread(Item.retry(failed)))
+      .otherwise((item) =>
+        AsyncResult.fromResult<Item, ServiceFailure>(
+          Result.err(
+            ServiceFailure.conflict(
+              `Item ${item.id} is ${item._tag}; only a Failed Item is re-read`,
+            ),
+          ),
+        ),
+      );
+  }
+
   public delete(input: DeleteItemInput): AsyncResult<void, ServiceFailure> {
     return this.items
       .delete(input.authorized.item.id)
@@ -129,7 +152,30 @@ export class ItemService {
       url,
     });
 
-    const item = match(extraction)
+    return this.items
+      .insert(this.settle(pending, extraction))
+      .mapErr((error) => ServiceFailure.unexpected(error));
+  }
+
+  @Untraced()
+  private reread(pending: PendingItem): AsyncResult<Item, ServiceFailure> {
+    return this.extractor
+      .refresh(pending.url)
+      .mapErr((error): ServiceFailure => ServiceFailure.unexpected(error))
+      .andThen((extraction) =>
+        this.items
+          .update(this.settle(pending, extraction))
+          .mapErr((error) => ServiceFailure.unexpected(error)),
+      );
+  }
+
+  /** A Pending Item filled by a reading, or Failed with its reason. */
+  @Untraced()
+  private settle(
+    pending: PendingItem,
+    extraction: Extraction,
+  ): ExtractedItem | FailedExtractionItem {
+    return match(extraction)
       .with({ _tag: 'succeeded' }, (succeeded) =>
         Item.extract(pending, succeeded.data).match<
           ExtractedItem | FailedExtractionItem
@@ -140,9 +186,5 @@ export class ItemService {
       )
       .with({ _tag: 'failed' }, (failed) => Item.failed(pending, failed.reason))
       .exhaustive();
-
-    return this.items
-      .insert(item)
-      .mapErr((error) => ServiceFailure.unexpected(error));
   }
 }

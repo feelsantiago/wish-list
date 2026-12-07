@@ -5,6 +5,7 @@ import {
   Get,
   Inject,
   Param,
+  Post,
   Put,
 } from '@nestjs/common';
 import { EntityAuthorizer } from '@wish-list/authorization';
@@ -103,6 +104,22 @@ export class ItemController {
       .authorize(user, { item: params.itemId })
       .mapErr((failure): ServiceFailure => failure)
       .andThen((authorized) => this.items.correct({ authorized, data: body }))
+      .map(Item.plain);
+  }
+
+  /**
+   * Reads a Failed Item's page again, bypassing recent readings: 201, since a
+   * new Extraction is recorded. 409 for an Item that is not Failed.
+   */
+  @Post(':itemId/extraction')
+  public reextract(
+    @CurrentUser() user: ActiveUser,
+    @Param() params: ItemParamsDto,
+  ): AsyncResult<ItemResponse, ServiceFailure> {
+    return this.authorizer
+      .authorize(user, { item: params.itemId })
+      .mapErr((failure): ServiceFailure => failure)
+      .andThen((authorized) => this.items.reextract({ authorized }))
       .map(Item.plain);
   }
 

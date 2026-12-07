@@ -38,3 +38,7 @@ export type CorrectItemInput = {
   authorized: UserAuthorized<{ item: Item }>;
   data: Item.ExtractionData;
 };
+
+export type ReextractItemInput = {
+  authorized: UserAuthorized<{ item: Item }>;
+};

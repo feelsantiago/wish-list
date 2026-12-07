@@ -53,16 +53,29 @@ class FakeIdentityVerifier {
 }
 
 /**
- * Reads the same product from a Vendor already in the database, or fails the
- * reading when the URL contains `/fail`.
+ * Reads the same product from a Vendor already in the database. A first
+ * reading fails for URLs containing `/fail`; a fresh reading (`refresh`) only
+ * fails for `/always-fail`, so a Failed Item can be re-read into an Extracted
+ * one.
  */
 class FakeExtractor {
   public constructor(private readonly vendor: Id) {}
 
   public extract(url: Url): AsyncResult<Extraction, never> {
+    return this.read(
+      url,
+      url.includes('/fail') || url.includes('/always-fail'),
+    );
+  }
+
+  public refresh(url: Url): AsyncResult<Extraction, never> {
+    return this.read(url, url.includes('/always-fail'));
+  }
+
+  private read(url: Url, fails: boolean): AsyncResult<Extraction, never> {
     return AsyncResult.fromResult(
       ok(
-        url.includes('/fail')
+        fails
           ? Extraction.failed({
               url,
               vendor: this.vendor,

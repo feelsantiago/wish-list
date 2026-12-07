@@ -31,6 +31,7 @@ import type {
   MarkItemInput,
   MoveItemInput,
   RecategorizeItemInput,
+  ReextractItemInput,
 } from './item.service.types.js';
 
 const USER = Id.generate();
@@ -94,6 +95,7 @@ interface Stubs {
   readonly delete: ReturnType<typeof vi.fn>;
   readonly update: ReturnType<typeof vi.fn>;
   readonly extract: ReturnType<typeof vi.fn>;
+  readonly refresh: ReturnType<typeof vi.fn>;
 }
 
 function buildStubs(): Stubs {
@@ -107,6 +109,9 @@ function buildStubs(): Stubs {
     extract: vi.fn((): AsyncResult<Extraction, ExtractionFailure> =>
       AsyncResult.fromResult(ok(succeededExtraction())),
     ),
+    refresh: vi.fn((): AsyncResult<Extraction, ExtractionFailure> =>
+      AsyncResult.fromResult(ok(succeededExtraction())),
+    ),
   };
 }
 
@@ -118,7 +123,7 @@ function buildService(stubs: Stubs): ItemService {
       delete: stubs.delete,
       update: stubs.update,
     } as unknown as ItemRepository,
-    { extract: stubs.extract } as unknown as Extractor,
+    { extract: stubs.extract, refresh: stubs.refresh } as unknown as Extractor,
   );
 }
 
@@ -487,6 +492,96 @@ describe('ItemService', () => {
         .match({ ok: () => undefined, err: (f) => f });
 
       expect(failure?.name).toBe('invalid');
+      expect(stubs.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('reextract', () => {
+    function itemOn(): PendingItem {
+      return Item.create({
+        wishlist: WISHLIST,
+        vendor: Id.generate(),
+        category: CATEGORY,
+        url: Url.from(URL),
+      });
+    }
+
+    function reextractInput(item: Item): ReextractItemInput {
+      const authorized = new Authorization(userFixture(USER))
+        .authorize({
+          item: Transitive.through(item, { wishlist: wishlistFixture(USER) }),
+        })
+        .unwrapOr(undefined as never);
+      return { authorized };
+    }
+
+    it('re-reads a Failed Item with a fresh reading and saves it Extracted', async () => {
+      const stubs = buildStubs();
+      const failed = Item.failed(itemOn(), 'timeout');
+
+      const item = await buildService(stubs)
+        .reextract(reextractInput(failed))
+        .match({ ok: (value) => value, err: () => undefined });
+
+      expect(item).toMatchObject({ _tag: 'extracted', id: failed.id });
+      expect(stubs.refresh).toHaveBeenCalledWith(failed.url);
+      expect(stubs.extract).not.toHaveBeenCalled();
+      expect(stubs.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('saves it Failed again, with the new reason, when the reading fails', async () => {
+      const stubs = buildStubs();
+      stubs.refresh.mockReturnValue(
+        AsyncResult.fromResult(ok(failedExtraction('blocked'))),
+      );
+
+      const item = await buildService(stubs)
+        .reextract(reextractInput(Item.failed(itemOn(), 'timeout')))
+        .match({ ok: (value) => value, err: () => undefined });
+
+      expect(item).toMatchObject({ _tag: 'failed', reason: 'blocked' });
+    });
+
+    it('refuses a Pending Item as a conflict, reading nothing', async () => {
+      const stubs = buildStubs();
+
+      const failure = await buildService(stubs)
+        .reextract(reextractInput(itemOn()))
+        .match({ ok: () => undefined, err: (f) => f });
+
+      expect(failure?.name).toBe('conflict');
+      expect(stubs.refresh).not.toHaveBeenCalled();
+      expect(stubs.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses an Extracted Item as a conflict, reading nothing', async () => {
+      const stubs = buildStubs();
+      const extracted = Item.extract(
+        itemOn(),
+        succeededExtraction().data,
+      ).unwrapOr(undefined as never);
+
+      const failure = await buildService(stubs)
+        .reextract(reextractInput(extracted))
+        .match({ ok: () => undefined, err: (f) => f });
+
+      expect(failure?.name).toBe('conflict');
+      expect(stubs.refresh).not.toHaveBeenCalled();
+    });
+
+    it('wraps an Extractor failure as unexpected, writing nothing', async () => {
+      const stubs = buildStubs();
+      stubs.refresh.mockReturnValue(
+        AsyncResult.fromResult(
+          err(ExtractionFailure.persistFailed(Failure.create('query', 'boom'))),
+        ),
+      );
+
+      const failure = await buildService(stubs)
+        .reextract(reextractInput(Item.failed(itemOn(), 'timeout')))
+        .match({ ok: () => undefined, err: (f) => f });
+
+      expect(failure?.name).toBe('unexpected');
       expect(stubs.update).not.toHaveBeenCalled();
     });
   });
